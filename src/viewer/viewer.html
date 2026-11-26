@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="./viewer.css" />
   </head>
   <body>
-    <div class="viewer-layout">
+    <div id="viewer-layout" class="viewer-layout">
       <aside class="sidebar" aria-label="Saved meetings">
         <header class="sidebar-header">
           <div>
@@ -145,6 +145,15 @@
                   Edit YAML
                 </button>
                 <button
+                  id="copy-yaml-btn"
+                  type="button"
+                  class="actions-menu-item"
+                  role="menuitem"
+                  disabled
+                >
+                  Copy YAML
+                </button>
+                <button
                   id="download-yaml-btn"
                   type="button"
                   class="actions-menu-item"
@@ -175,6 +184,35 @@
             </div>
           </div>
         </header>
+
+        <div class="portrait-bar">
+          <button
+            id="portrait-toggle-btn"
+            type="button"
+            class="portrait-tab-btn"
+            aria-label="Show controls"
+            title="Show controls"
+            aria-expanded="false"
+          >
+            <span>controls</span>
+            <svg
+              class="portrait-tab-caret"
+              width="12"
+              height="12"
+              viewBox="0 0 16 16"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M3.5 6L8 10.5L12.5 6"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
 
         <section
           id="transcript-scroll-container"

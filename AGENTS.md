@@ -9,14 +9,13 @@
 - Use `joinedAt` and `leftAt` for call lifecycle timestamps. Do not add a `status` or `meeting_code` export attribute.
 - Wrap transcript entry `text` in YAML literal blocks and wrap text at 120 characters at word boundaries.
 - Preserve zero-dependency, no-build-step browser extension conventions.
+- Thread artifacts live in `.agents/threads`; read `.agents/threads/README.md` before creating or resuming thread work.
 
 ## File index
 
 ### Root
 
-- [.env.example](./.env.example) - Template environment configuration for the local viewer preview server.
-- [.gitignore](./.gitignore) - Git ignore rules for local secrets, environment files, and scratch artifacts.
-- [.mcp.json](./.mcp.json) - Workspace MCP server configuration for Brave browser DevTools integration.
+- [.gitignore](./.gitignore) - Git ignore rules for local private files.
 - [AGENTS.md](./AGENTS.md) - Repository instructions, file index, and schema-maintenance requirements.
 - [CHANGELOG.md](./CHANGELOG.md) - Maintained record of notable repository changes.
 - [CONTRIBUTING.md](./CONTRIBUTING.md) - Contributor setup, live-reload preview workflow, conventions, and verification checks.
@@ -58,9 +57,7 @@
 
 ### Scripts: preview
 
-- [scripts/preview/browser-storage.js](./scripts/preview/browser-storage.js) - `.env` parsing, Brave/Chrome profile and extension ID discovery, and synthetic demo data.
-- [scripts/preview/leveldb.js](./scripts/preview/leveldb.js) - Read-only LevelDB reader for Chromium/Brave `Local Extension Settings` storage.
-- [scripts/preview/server.js](./scripts/preview/server.js) - Local preview HTTP server injecting the `chrome.storage` shim and live SSE updates.
+- [scripts/preview/server.js](./scripts/preview/server.js) - Local preview HTTP server with `externally_connectable` extension auto-connect, synthetic demo fallback, and SSE live-reload.
 
 ### Fixtures
 
@@ -77,7 +74,7 @@
 - [tests/meet-session-runner.test.js](./tests/meet-session-runner.test.js) - Meeting lifecycle and caption persistence tests.
 - [tests/meet-state.test.js](./tests/meet-state.test.js) - Meeting URL and call-state detection tests.
 - [tests/popup.test.js](./tests/popup.test.js) - Popup meeting selection and YAML download tests.
-- [tests/preview-server.test.js](./tests/preview-server.test.js) - Local preview server, `.env` config, and LevelDB reader tests.
+- [tests/preview-server.test.js](./tests/preview-server.test.js) - Local preview server, unpacked extension ID, and demo fallback tests.
 - [tests/service-worker.test.js](./tests/service-worker.test.js) - Background tab/session and message tests.
 - [tests/storage.test.js](./tests/storage.test.js) - Storage repository and batch operation tests.
 - [tests/viewer.test.js](./tests/viewer.test.js) - Viewer filtering, presentation, editing, YAML export, import, multi-select, and download tests.

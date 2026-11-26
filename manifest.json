@@ -40,5 +40,11 @@
         "https://meet.google.com/*"
       ]
     }
-  ]
+  ],
+  "externally_connectable": {
+    "matches": [
+      "http://127.0.0.1/*",
+      "http://localhost/*"
+    ]
+  }
 }

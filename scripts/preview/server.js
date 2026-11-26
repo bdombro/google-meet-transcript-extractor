@@ -1,24 +1,18 @@
 /**
  * @fileoverview Local HTTP preview server for the Google Meet Transcript Viewer.
  *
- * Serves the extension viewer over localhost, injects a lightweight
- * `chrome.storage.local` + `chrome.runtime` shim, and reads either live
- * Brave/Chrome extension LevelDB storage (configured via `.env`) or synthetic
- * demo data when unconfigured.
+ * Serves the viewer over localhost, watches `src/viewer/` and `src/shared/` for
+ * live-reload, and injects a `chrome.storage.local` + `chrome.runtime` shim
+ * that auto-connects to the installed unpacked extension via
+ * `externally_connectable` when present or falls back to synthetic demo data.
  */
 
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-
-import {
-  createDemoStorageData,
-  loadPreviewEnv,
-  resolvePreviewConfig,
-} from './browser-storage.js';
-import { readChromeExtensionLevelDb } from './leveldb.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -38,39 +32,272 @@ const MIME_TYPES = {
 };
 
 /**
- * Builds the browser-side `chrome` shim injected only in local preview mode.
+ * Computes Chromium's deterministic unpacked extension ID for a local folder path.
+ *
+ * @param {string} extensionDir
+ * @returns {string} 32-character `[a-p]` extension ID.
+ */
+export function computeUnpackedExtensionId(extensionDir) {
+  const normalized = path.resolve(extensionDir);
+  const digest = crypto.createHash('sha256').update(normalized).digest('hex').slice(0, 32);
+  let id = '';
+  for (const ch of digest) {
+    id += String.fromCharCode(97 + Number.parseInt(ch, 16));
+  }
+  return id;
+}
+
+/**
+ * Returns deduped candidate unpacked extension IDs for `repoRoot`.
+ *
+ * @param {string} repoRoot
+ * @param {string} [explicitExtensionId]
+ * @returns {string[]}
+ */
+export function getCandidateExtensionIds(repoRoot, explicitExtensionId) {
+  const ids = new Set();
+  if (typeof explicitExtensionId === 'string' && explicitExtensionId.trim()) {
+    ids.add(explicitExtensionId.trim());
+  }
+  try {
+    ids.add(computeUnpackedExtensionId(fs.realpathSync(repoRoot)));
+  } catch {
+    // Ignore realpath failure and use path.resolve below.
+  }
+  ids.add(computeUnpackedExtensionId(path.resolve(repoRoot)));
+  return Array.from(ids);
+}
+
+/**
+ * Generates realistic synthetic demo data when the extension is not reachable
+ * in the browser viewing the preview.
+ *
+ * @param {string} [extensionVersion='0.1.0']
+ * @returns {{ meetings: Record<string, unknown>, settings: { autoEnableCaptions: boolean, mergeSameSpeaker: boolean } }}
+ */
+export function createDemoStorageData(extensionVersion = '0.1.0') {
+  const startedAt = '2026-03-10T15:00:00.000Z';
+  const samples = [
+    [
+      'Maya Chen',
+      'I finished the dashboard cleanup yesterday. The loading states are consistent now, and I left two small follow-ups for the analytics work.',
+    ],
+    [
+      'Jordan Ellis',
+      'Thanks. I reviewed the API changes this morning. There is one edge case around empty result sets, but it should be a small fix.',
+    ],
+    [
+      'Priya Shah',
+      'That aligns with what I saw in staging. The retry behavior is stable now, and the logs have enough context to debug failures.',
+    ],
+    [
+      'Leo Martin',
+      'I am still working through the import flow. The main path is done; today I am covering partial failures and checking the user-facing messages.',
+    ],
+    [
+      'Maya Chen',
+      'Let’s keep the release scope to those items. Anything unrelated can move to next week so we have time for a proper verification pass.',
+    ],
+    [
+      'Jordan Ellis',
+      'Agreed. I can have the edge-case fix ready before lunch, then I will pair with Priya on the final staging check.',
+    ],
+    [
+      'Priya Shah',
+      'I will update the release checklist and post the test notes in the project channel. There are no blockers on my side.',
+    ],
+    [
+      'Leo Martin',
+      'No blockers for me either. I expect the remaining import cases to be ready for review this afternoon.',
+    ],
+  ];
+
+  const entries = samples.map(([speaker, text], index) => {
+    const timestamp = new Date(Date.parse(startedAt) + (index + 1) * 120000).toISOString();
+    return {
+      id: `demo-${index + 1}`,
+      speaker,
+      text,
+      avatarUrl: null,
+      timestamp,
+      updatedAt: timestamp,
+    };
+  });
+
+  const demoId = 'demo-team-sync_1773154800000';
+  return {
+    meetings: {
+      [demoId]: {
+        id: demoId,
+        meetingCode: 'demo-team-sync',
+        title: 'Product Team Sync',
+        url: 'https://meet.google.com/demo-team-sync',
+        startedAt,
+        endedAt: '2026-03-10T15:30:00.000Z',
+        status: 'ended',
+        extensionVersion,
+        entries,
+      },
+    },
+    settings: {
+      autoEnableCaptions: true,
+      mergeSameSpeaker: true,
+    },
+  };
+}
+
+/**
+ * Builds the browser-side `chrome` shim injected in local preview mode.
  *
  * @param {Record<string, unknown>} manifest
- * @param {{ mode: string, label: string, fallbackReason?: string | null }} sourceInfo
+ * @param {string[]} candidateIds
  * @returns {string}
  */
-function buildChromeShimScript(manifest, sourceInfo) {
+function buildChromeShimScript(manifest, candidateIds) {
   const serializedManifest = JSON.stringify({
     version: typeof manifest?.version === 'string' ? manifest.version : '0.1.0',
     name: typeof manifest?.name === 'string' ? manifest.name : 'Google Meet Transcript Extractor',
   });
-  const serializedSource = JSON.stringify(sourceInfo);
+  const serializedCandidateIds = JSON.stringify(candidateIds);
 
   return `(() => {
+  const existingRuntime = globalThis.chrome && globalThis.chrome.runtime;
   if (globalThis.chrome && globalThis.chrome.storage && globalThis.chrome.storage.local) {
     return;
   }
 
   const manifest = ${serializedManifest};
-  const sourceInfo = ${serializedSource};
-  const listeners = new Set();
-
-  async function fetchStore() {
-    const res = await fetch('/__preview/storage', { cache: 'no-store' });
-    if (!res.ok) {
-      throw new Error('Failed to load preview storage (' + res.status + ')');
-    }
-    const payload = await res.json();
-    return payload.data || {};
+  const candidateIds = ${serializedCandidateIds};
+  const urlExtId = new URLSearchParams(globalThis.location?.search || '').get('extId');
+  if (urlExtId && !candidateIds.includes(urlExtId)) {
+    candidateIds.unshift(urlExtId);
   }
+
+  const nativeSendMessage =
+    typeof existingRuntime?.sendMessage === 'function'
+      ? existingRuntime.sendMessage.bind(existingRuntime)
+      : null;
+  const nativeConnect =
+    typeof existingRuntime?.connect === 'function'
+      ? existingRuntime.connect.bind(existingRuntime)
+      : null;
+
+  const listeners = new Set();
+  let activeExtensionId = null;
+  let activePort = null;
+  let backendPromise = null;
 
   function clone(value) {
     return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+  }
+
+  function emitStorageChanges(changes, areaName = 'local') {
+    if (!changes || Object.keys(changes).length === 0) return;
+    for (const listener of listeners) {
+      listener(clone(changes), areaName);
+    }
+  }
+
+  function sendToExtension(extId, payload, timeoutMs = 1500) {
+    if (!nativeSendMessage) {
+      return Promise.resolve(null);
+    }
+    return new Promise((resolve) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          resolve(null);
+        }
+      }, timeoutMs);
+
+      const finish = (response) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (existingRuntime?.lastError) {
+          resolve(null);
+          return;
+        }
+        resolve(response || null);
+      };
+
+      try {
+        const maybePromise = nativeSendMessage(extId, payload, finish);
+        if (maybePromise && typeof maybePromise.then === 'function') {
+          maybePromise.then(finish, () => finish(null));
+        }
+      } catch {
+        finish(null);
+      }
+    });
+  }
+
+  function connectExtensionPort(extId) {
+    if (!nativeConnect) return;
+    try {
+      const port = nativeConnect(extId, { name: 'preview-storage' });
+      activePort = port;
+      port.onMessage?.addListener((msg) => {
+        if (msg && msg.type === 'STORAGE_CHANGED') {
+          emitStorageChanges(msg.changes, msg.areaName || 'local');
+        }
+      });
+      port.onDisconnect?.addListener(() => {
+        if (activePort === port) {
+          activePort = null;
+        }
+        setTimeout(() => {
+          if (activeExtensionId === extId && !activePort) {
+            connectExtensionPort(extId);
+            emitStorageChanges({ meetings: {}, settings: {} }, 'local');
+          }
+        }, 500);
+      });
+    } catch {
+      // Fall back to one-shot request/response if port connect fails.
+    }
+  }
+
+  async function resolveBackend() {
+    if (!backendPromise) {
+      backendPromise = (async () => {
+        if (!nativeSendMessage) {
+          console.info(
+            '[preview] chrome.runtime.sendMessage is unavailable on localhost (reload the extension in chrome://extensions or brave://extensions after pulling externally_connectable); using synthetic demo data.',
+          );
+          return { kind: 'demo' };
+        }
+        for (const extId of candidateIds) {
+          const res = await sendToExtension(extId, {
+            type: 'PREVIEW_STORAGE_GET',
+            keys: null,
+          });
+          if (res && res.ok) {
+            activeExtensionId = extId;
+            connectExtensionPort(extId);
+            console.info('[preview] Connected to installed extension:', extId);
+            return { kind: 'extension', extId };
+          }
+        }
+        console.info(
+          '[preview] No matching extension responded for ID(s):',
+          candidateIds.join(', '),
+          '(check your extension ID and reload it, or pass ?extId=<id>); using synthetic demo data.',
+        );
+        return { kind: 'demo' };
+      })();
+    }
+    return backendPromise;
+  }
+
+  async function fetchDemoStore() {
+    const res = await fetch('/__preview/storage', { cache: 'no-store' });
+    if (!res.ok) {
+      throw new Error('Failed to load demo storage (' + res.status + ')');
+    }
+    const payload = await res.json();
+    return payload.data || {};
   }
 
   const events = new EventSource('/__preview/events');
@@ -78,27 +305,55 @@ function buildChromeShimScript(manifest, sourceInfo) {
     globalThis.location?.reload?.();
   });
   events.addEventListener('storage-changed', (event) => {
+    if (activeExtensionId) return;
     try {
       const detail = JSON.parse(event.data);
-      const changes = detail && detail.changes ? detail.changes : null;
-      if (!changes || Object.keys(changes).length === 0) return;
-      for (const listener of listeners) {
-        listener(clone(changes), detail.areaName || 'local');
-      }
+      emitStorageChanges(detail?.changes, detail?.areaName || 'local');
     } catch {
       // Ignore malformed SSE payload.
     }
   });
 
-  globalThis.chrome = {
-    runtime: {
+  if (!globalThis.chrome) {
+    globalThis.chrome = {};
+  }
+  const runtimeTarget = existingRuntime || {};
+  if (!globalThis.chrome.runtime) {
+    globalThis.chrome.runtime = runtimeTarget;
+  }
+  try {
+    if (typeof runtimeTarget.getManifest !== 'function') {
+      runtimeTarget.getManifest = () => clone(manifest);
+    }
+    if (typeof runtimeTarget.getURL !== 'function') {
+      runtimeTarget.getURL = (relPath) => '/' + String(relPath || '').replace(/^\\/+/, '');
+    }
+  } catch {
+    globalThis.chrome.runtime = {
       getManifest: () => clone(manifest),
       getURL: (relPath) => '/' + String(relPath || '').replace(/^\\/+/, ''),
-    },
-    storage: {
+      sendMessage: nativeSendMessage || undefined,
+      connect: nativeConnect || undefined,
+    };
+  }
+
+  globalThis.chrome.storage = {
       local: {
         async get(keys) {
-          const store = await fetchStore();
+          const backend = await resolveBackend();
+          if (backend.kind === 'extension') {
+            const res = await sendToExtension(
+              backend.extId,
+              { type: 'PREVIEW_STORAGE_GET', keys: keys === undefined ? null : keys },
+              2500,
+            );
+            if (res && res.ok) {
+              return clone(res.data || {});
+            }
+            throw new Error(res?.error || 'Failed to read extension storage');
+          }
+
+          const store = await fetchDemoStore();
           if (keys === null || keys === undefined) {
             return clone(store);
           }
@@ -121,23 +376,49 @@ function buildChromeShimScript(manifest, sourceInfo) {
           return out;
         },
         async set(items) {
+          const backend = await resolveBackend();
+          if (backend.kind === 'extension') {
+            const res = await sendToExtension(
+              backend.extId,
+              { type: 'PREVIEW_STORAGE_SET', items },
+              2500,
+            );
+            if (!res || !res.ok) {
+              throw new Error(res?.error || 'Failed to update extension storage');
+            }
+            return;
+          }
+
           const res = await fetch('/__preview/storage', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ set: items }),
           });
           if (!res.ok) {
-            throw new Error('Failed to update preview storage (' + res.status + ')');
+            throw new Error('Failed to update demo storage (' + res.status + ')');
           }
         },
         async remove(keys) {
+          const backend = await resolveBackend();
+          if (backend.kind === 'extension') {
+            const res = await sendToExtension(
+              backend.extId,
+              { type: 'PREVIEW_STORAGE_REMOVE', keys },
+              2500,
+            );
+            if (!res || !res.ok) {
+              throw new Error(res?.error || 'Failed to remove extension storage keys');
+            }
+            return;
+          }
+
           const res = await fetch('/__preview/storage', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ remove: Array.isArray(keys) ? keys : [keys] }),
           });
           if (!res.ok) {
-            throw new Error('Failed to remove preview storage keys (' + res.status + ')');
+            throw new Error('Failed to remove demo storage keys (' + res.status + ')');
           }
         },
       },
@@ -152,30 +433,9 @@ function buildChromeShimScript(manifest, sourceInfo) {
           return listeners.has(fn);
         },
       },
-    },
   };
-
-  console.info('[preview] Loaded storage source:', sourceInfo.label, sourceInfo.fallbackReason || '');
 })();
 `;
-}
-
-/**
- * Computes a lightweight directory signature (`name:size:mtimeMs`) for LevelDB files.
- *
- * @param {string} dirPath
- * @returns {string}
- */
-function getDirectorySignature(dirPath) {
-  const entries = fs.readdirSync(dirPath, { withFileTypes: true });
-  return entries
-    .filter((entry) => entry.isFile())
-    .map((entry) => {
-      const stat = fs.statSync(path.join(dirPath, entry.name));
-      return `${entry.name}:${stat.size}:${stat.mtimeMs}`;
-    })
-    .sort()
-    .join('|');
 }
 
 /**
@@ -276,16 +536,15 @@ function readJsonBody(req, maxBytes = 5 * 1024 * 1024) {
  *
  * @param {{
  *   repoRoot?: string,
- *   env?: Record<string, string | undefined>,
+ *   extensionId?: string,
  *   port?: number,
  *   open?: boolean,
- *   pollIntervalMs?: number,
  *   logger?: { log: Function, warn: Function }
  * }} [options]
  * @returns {Promise<{
  *   url: string,
  *   port: number,
- *   source: { mode: 'demo' | 'browser', label: string, storagePath: string | null, fallbackReason: string | null },
+ *   candidateExtensionIds: string[],
  *   close: () => Promise<void>
  * }>}
  */
@@ -296,111 +555,31 @@ export async function startPreviewServer(options = {}) {
     ? JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
     : { version: '0.1.0', name: 'Google Meet Transcript Extractor' };
 
-  const env = options.env ?? loadPreviewEnv(repoRoot);
-  const config = resolvePreviewConfig(env, {
-    repoRoot,
-    extensionName: manifest.name,
-  });
-
-  const port = typeof options.port === 'number' ? options.port : config.port;
-  const shouldOpen = typeof options.open === 'boolean' ? options.open : config.shouldOpen;
-  const pollIntervalMs = typeof options.pollIntervalMs === 'number' ? options.pollIntervalMs : 1200;
+  const rawPort =
+    typeof options.port === 'number'
+      ? options.port
+      : process.env.PREVIEW_PORT
+        ? Number(process.env.PREVIEW_PORT)
+        : 4173;
+  const port = Number.isInteger(rawPort) && rawPort >= 0 && rawPort <= 65535 ? rawPort : 4173;
+  const openEnv = typeof process.env.PREVIEW_OPEN === 'string'
+    ? process.env.PREVIEW_OPEN.trim().toLowerCase()
+    : '';
+  const shouldOpen =
+    typeof options.open === 'boolean'
+      ? options.open
+      : openEnv !== 'false' && openEnv !== '0' && openEnv !== 'no';
   const logger = options.logger ?? console;
 
+  const candidateExtensionIds = getCandidateExtensionIds(
+    repoRoot,
+    options.extensionId ?? process.env.PREVIEW_EXTENSION_ID,
+  );
   /** @type {Record<string, unknown>} */
-  let storeData = createDemoStorageData(manifest.version);
-  /** @type {'demo' | 'browser'} */
-  let activeMode = 'demo';
-  let sourceLabel = 'demo data';
-  /** @type {string | null} */
-  let fallbackReason = null;
-  let lastDirSignature = '';
-
-  if (config.mode === 'browser') {
-    if (config.configError) {
-      fallbackReason = config.configError;
-      logger.warn(`[preview] ${config.configError} Falling back to demo data.`);
-    } else if (config.storagePath) {
-      try {
-        storeData = readChromeExtensionLevelDb(config.storagePath);
-        lastDirSignature = getDirectorySignature(config.storagePath);
-        activeMode = 'browser';
-        sourceLabel = config.browser
-          ? `${config.browser} (${config.profile} / ${config.extensionId})`
-          : config.storagePath;
-      } catch (error) {
-        const errMsg = error instanceof Error ? error.message : String(error);
-        fallbackReason = `Unable to read browser extension storage at ${config.storagePath}: ${errMsg}`;
-        logger.warn(`[preview] ${fallbackReason}. Falling back to demo data.`);
-      }
-    }
-  }
+  const demoStore = createDemoStorageData(manifest.version);
 
   /** @type {Set<http.ServerResponse>} */
   const sseClients = new Set();
-
-  /**
-   * Broadcasts a `storage-changed` event to connected preview browsers.
-   *
-   * @param {Record<string, { oldValue?: unknown, newValue?: unknown }>} changes
-   */
-  function broadcastChanges(changes) {
-    if (!changes || Object.keys(changes).length === 0) {
-      return;
-    }
-    const payload = `event: storage-changed\ndata: ${JSON.stringify({
-      changes,
-      areaName: 'local',
-    })}\n\n`;
-    for (const client of sseClients) {
-      client.write(payload);
-    }
-  }
-
-  function refreshFromBrowserStorage() {
-    if (activeMode !== 'browser' || !config.storagePath) {
-      return;
-    }
-    try {
-      const nextSig = getDirectorySignature(config.storagePath);
-      if (nextSig === lastDirSignature) {
-        return;
-      }
-      lastDirSignature = nextSig;
-      const nextData = readChromeExtensionLevelDb(config.storagePath);
-      const changes = diffStorageSnapshots(storeData, nextData);
-      if (Object.keys(changes).length > 0) {
-        storeData = nextData;
-        broadcastChanges(changes);
-      }
-    } catch {
-      // Ignore transient mid-compaction read glitches; the next tick retries cleanly.
-    }
-  }
-
-  /** @type {fs.FSWatcher | null} */
-  let watcher = null;
-  /** @type {ReturnType<typeof setInterval> | null} */
-  let pollTimer = null;
-  /** @type {ReturnType<typeof setTimeout> | null} */
-  let watchDebounce = null;
-
-  if (activeMode === 'browser' && config.storagePath) {
-    try {
-      watcher = fs.watch(config.storagePath, () => {
-        if (watchDebounce) clearTimeout(watchDebounce);
-        watchDebounce = setTimeout(() => {
-          watchDebounce = null;
-          refreshFromBrowserStorage();
-        }, 120);
-      });
-      watcher.on('error', () => {});
-    } catch {
-      // Rely on polling if fs.watch is unavailable.
-    }
-    pollTimer = setInterval(refreshFromBrowserStorage, pollIntervalMs);
-    pollTimer.unref?.();
-  }
 
   /** @type {fs.FSWatcher[]} */
   const fileWatchers = [];
@@ -431,11 +610,7 @@ export async function startPreviewServer(options = {}) {
     const pathname = decodeURIComponent(reqUrl.pathname);
 
     if (pathname === '/__preview/chrome-shim.js') {
-      const script = buildChromeShimScript(manifest, {
-        mode: activeMode,
-        label: sourceLabel,
-        fallbackReason,
-      });
+      const script = buildChromeShimScript(manifest, candidateExtensionIds);
       res.writeHead(200, {
         'Content-Type': 'application/javascript; charset=utf-8',
         'Cache-Control': 'no-store',
@@ -460,45 +635,40 @@ export async function startPreviewServer(options = {}) {
 
     if (pathname === '/__preview/storage') {
       if (req.method === 'GET') {
-        if (activeMode === 'browser') {
-          refreshFromBrowserStorage();
-        }
         res.writeHead(200, {
           'Content-Type': 'application/json; charset=utf-8',
           'Cache-Control': 'no-store',
         });
-        res.end(
-          JSON.stringify({
-            data: storeData,
-            source: {
-              mode: activeMode,
-              label: sourceLabel,
-              storagePath: activeMode === 'browser' ? config.storagePath : null,
-              fallbackReason,
-            },
-          }),
-        );
+        res.end(JSON.stringify({ data: demoStore }));
         return;
       }
 
       if (req.method === 'POST') {
         try {
           const body = await readJsonBody(req);
-          const prev = structuredClone(storeData);
+          const prev = structuredClone(demoStore);
           if (body.set && typeof body.set === 'object' && !Array.isArray(body.set)) {
             for (const [key, value] of Object.entries(body.set)) {
-              storeData[key] = value;
+              demoStore[key] = value;
             }
           }
           if (Array.isArray(body.remove)) {
             for (const key of body.remove) {
               if (typeof key === 'string') {
-                delete storeData[key];
+                delete demoStore[key];
               }
             }
           }
-          const changes = diffStorageSnapshots(prev, storeData);
-          broadcastChanges(changes);
+          const changes = diffStorageSnapshots(prev, demoStore);
+          if (Object.keys(changes).length > 0) {
+            const payload = `event: storage-changed\ndata: ${JSON.stringify({
+              changes,
+              areaName: 'local',
+            })}\n\n`;
+            for (const client of sseClients) {
+              client.write(payload);
+            }
+          }
           res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
           res.end(JSON.stringify({ ok: true }));
         } catch (error) {
@@ -567,11 +737,7 @@ export async function startPreviewServer(options = {}) {
 
   logger.log(`[preview] Listening at ${url}`);
   logger.log(
-    `[preview] Storage source: ${sourceLabel}${
-      activeMode === 'demo' && !fallbackReason
-        ? ' (set PREVIEW_BROWSER=brave or chrome in .env for live browser storage)'
-        : ''
-    }`,
+    `[preview] Auto-connecting to unpacked extension ID(s): ${candidateExtensionIds.join(', ')} (falls back to demo data if not installed in browser)`,
   );
 
   if (shouldOpen) {
@@ -581,27 +747,12 @@ export async function startPreviewServer(options = {}) {
   return {
     url,
     port: address.port,
-    source: {
-      mode: activeMode,
-      label: sourceLabel,
-      storagePath: activeMode === 'browser' ? config.storagePath : null,
-      fallbackReason,
-    },
+    candidateExtensionIds,
     close: async () => {
-      if (watchDebounce) {
-        clearTimeout(watchDebounce);
-        watchDebounce = null;
-      }
       if (fileReloadDebounce) {
         clearTimeout(fileReloadDebounce);
         fileReloadDebounce = null;
       }
-      if (pollTimer) {
-        clearInterval(pollTimer);
-        pollTimer = null;
-      }
-      watcher?.close();
-      watcher = null;
       for (const fw of fileWatchers) {
         fw.close();
       }

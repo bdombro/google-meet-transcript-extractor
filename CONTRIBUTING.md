@@ -11,7 +11,7 @@ Zero build step, zero npm dependencies, and standard ES modules running on Node 
 - [src/background/service-worker.js](./src/background/service-worker.js) -- tab tracking, badge updates, and tab-close session finalization
 - [src/shared/](./src/shared) -- pure ES modules ([types.js](./src/shared/types.js), [captions-extractor.js](./src/shared/captions-extractor.js), [meet-state.js](./src/shared/meet-state.js), [yaml.js](./src/shared/yaml.js), [storage.js](./src/shared/storage.js))
 - [src/popup/](./src/popup) and [src/viewer/](./src/viewer) -- extension UI pages
-- [scripts/preview/](./scripts/preview) -- local preview HTTP server, `.env` browser config, and read-only LevelDB reader
+- [scripts/preview/](./scripts/preview) -- local preview HTTP server with `externally_connectable` extension bridge and synthetic demo fallback
 - [fixtures/](./fixtures) -- captured Meet DOM and console test fixtures
 - [tests/](./tests) -- `node --test` unit suites and lightweight DOM/storage helpers
 
@@ -38,42 +38,16 @@ npm run preview
 
 This starts a local server (default `http://127.0.0.1:4173/src/viewer/viewer.html`) and opens it in your default browser.
 
-### How live reload works
+### How it works
 
-- **UI and shared module changes:** The server watches [src/viewer/](./src/viewer) and [src/shared/](./src/shared). Saving any file there sends a `file-changed` Server-Sent Event (`/__preview/events`) and reloads the preview page automatically (debounced by 120ms), leaving your running browser extension and active Meet tabs untouched.
-- **Live transcript updates:** In browser storage mode, the server watches and polls (`1200ms`) the extension's LevelDB directory and sends `storage-changed` SSE events to the injected `chrome.storage.local` shim, updating the transcript in place without reloading the page.
+- **UI and shared module live reload:** The server watches [src/viewer/](./src/viewer) and [src/shared/](./src/shared). Saving any file there sends a `file-changed` Server-Sent Event (`/__preview/events`) and reloads the preview page automatically (debounced by 120ms), leaving your running browser extension and active Meet tabs untouched.
+- **Auto-connect to installed extension:** [manifest.json](./manifest.json) allows `http://127.0.0.1/*` and `http://localhost/*` under `externally_connectable`. On load, the injected shim probes the unpacked extension ID computed from the repository path and connects to [service-worker.js](./src/background/service-worker.js) over `chrome.runtime.sendMessage` / `chrome.runtime.connect` (no `.env` needed). Storage reads/writes go straight to `chrome.storage.local`, and `chrome.storage.onChanged` events stream live to the preview.
+- **Synthetic demo fallback:** If the extension isn't installed or reachable in the browser viewing the preview, the shim automatically falls back to an in-memory demo store (`Product Team Sync`) served at `/__preview/storage`.
+- **Optional overrides:** Pass `?extId=<id>` in the URL (or set `PREVIEW_EXTENSION_ID`, `PREVIEW_PORT`, or `PREVIEW_OPEN=false`) if needed.
 
-### Choosing a data source
+### When you still need to reload the extension
 
-By default (with no `.env` config), `npm run preview` loads synthetic demo data (`Product Team Sync`).
-
-To stream live transcripts from your local browser's `chrome.storage.local`, copy [.env.example](./.env.example) to `.env` (gitignored) and set `PREVIEW_BROWSER`:
-
-```dotenv
-PREVIEW_BROWSER=brave
-# PREVIEW_PROFILE=Default
-# PREVIEW_EXTENSION_ID=
-# PREVIEW_STORAGE_PATH=
-# PREVIEW_PORT=4173
-# PREVIEW_OPEN=true
-```
-
-Supported options:
-
-- `PREVIEW_BROWSER` — `brave`, `brave-beta`, `chrome`, `chrome-beta`, `chrome-canary`, `chrome-dev`, `chromium`, or a custom browser User Data path. Leave unset for demo data.
-- `PREVIEW_PROFILE` — Browser profile folder name (defaults to `Default`, e.g. `Profile 1`).
-- `PREVIEW_EXTENSION_ID` — Optional override. When omitted, the server looks up the unpacked extension ID from the profile's `Preferences` / `Secure Preferences` (or computes it from the repo path).
-- `PREVIEW_STORAGE_PATH` — Direct path to `Local Extension Settings/<extension-id>`; overrides `PREVIEW_BROWSER`, `PREVIEW_PROFILE`, and `PREVIEW_EXTENSION_ID`.
-- `PREVIEW_PORT` — Local server port (defaults to `4173`; `0` picks an ephemeral port).
-- `PREVIEW_OPEN` — Set to `false` to skip auto-opening the browser.
-
-Environment precedence: process env vars > `.env.local` > `.env`.
-
-### Behavior & limitations
-
-- **In-memory writes in preview:** Edits, imports, deletes, and settings toggles inside `npm run preview` update the server's in-memory store for that session only. They never write back to your browser's LevelDB files on disk.
-- **Fallback to demo data:** If the configured browser storage directory cannot be read (e.g., extension not installed or OS directory permissions deny access), the server logs a warning and falls back to demo data. On macOS, your terminal app may need permission to read `~/Library/Application Support/BraveSoftware` or `~/Library/Application Support/Google/Chrome`.
-- **When you still need to reload the extension:** Changes to [manifest.json](./manifest.json), [src/background/service-worker.js](./src/background/service-worker.js), [src/content/](./src/content), or [src/popup/](./src/popup) only take effect in the real browser after clicking **Reload** in `chrome://extensions` / `brave://extensions` and refreshing open `meet.google.com` tabs.
+Changes to [manifest.json](./manifest.json), [src/background/service-worker.js](./src/background/service-worker.js), [src/content/](./src/content), or [src/popup/](./src/popup) only take effect in the browser after clicking **Reload** in `chrome://extensions` / `brave://extensions` and refreshing open `meet.google.com` tabs. (After pulling the `externally_connectable` update, reload the extension once so the preview bridge is active.)
 
 ## Code conventions & maintenance
 

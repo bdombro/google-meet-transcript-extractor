@@ -291,9 +291,12 @@ describe('viewer.js', () => {
         ['meeting-list', 'ul'],
         ['meeting-title', 'h2'],
         ['meeting-meta', 'p'],
+        ['viewer-layout', 'div'],
+        ['portrait-toggle-btn', 'button'],
         ['actions-menu-btn', 'button'],
         ['actions-menu', 'div'],
         ['edit-yaml-btn', 'button'],
+        ['copy-yaml-btn', 'button'],
         ['save-yaml-btn', 'button'],
         ['cancel-edit-btn', 'button'],
         ['download-yaml-btn', 'button'],
@@ -314,6 +317,7 @@ describe('viewer.js', () => {
       return {
         getElementById: (id) => elementsById.get(id) ?? null,
         createElement: (tag) => makeEl(tag),
+        createTextNode: (value) => ({ textContent: String(value) }),
         addEventListener: (type, fn) => {
           if (!docListeners.has(type)) docListeners.set(type, []);
           docListeners.get(type).push(fn);
@@ -345,6 +349,12 @@ describe('viewer.js', () => {
       });
 
       const preview = doc.getElementById('transcript-preview');
+      const meta = doc.getElementById('meeting-meta');
+      assert.equal(meta.children[0].tagName, 'A');
+      assert.equal(meta.children[0].textContent, 'join');
+      assert.equal(meta.children[0].href, meeting.url);
+      assert.equal(meta.children[0].target, '_blank');
+      assert.match(meta.textContent, /^join • /);
       assert.match(preview.children[0].textContent, /March 10, 2026/);
       assert.match(preview.children[1].textContent, /2 speakers: Alice Johnson, Bob Smith/);
       assert.equal(preview.children[2].href, meeting.url);
@@ -487,9 +497,11 @@ describe('viewer.js', () => {
       const storage = createMockStorage({ meetings: { [meeting.id]: meeting } });
       const doc = createMockDoc();
       const downloads = [];
+      let copied = '';
       const controller = await initViewer({
         doc,
         storageArea: storage,
+        clipboard: { writeText: async (text) => { copied = text; } },
         downloadFile: (filename, content) => downloads.push({ filename, content }),
       });
 
@@ -511,9 +523,37 @@ describe('viewer.js', () => {
       assert.equal(menu.hidden, true);
 
       await menuBtn.dispatch('click');
+      await doc.getElementById('copy-yaml-btn').dispatch('click');
+      assert.equal(menu.hidden, true);
+      assert.equal(copied, buildYamlExport(meeting, { mergeSameSpeaker: true }).yaml);
+
+      await menuBtn.dispatch('click');
       await doc.getElementById('download-yaml-btn').dispatch('click');
       assert.equal(menu.hidden, true);
       assert.equal(downloads.length, 1);
+      controller.destroy();
+    });
+
+    it('toggles portrait controls visibility via the top portrait button', async () => {
+      const doc = createMockDoc();
+      const controller = await initViewer({
+        doc,
+        storageArea: createMockStorage(),
+      });
+
+      const layout = doc.getElementById('viewer-layout');
+      const btn = doc.getElementById('portrait-toggle-btn');
+      assert.equal(layout.classList.contains('show-portrait-controls'), false);
+
+      await btn.dispatch('click');
+      assert.equal(layout.classList.contains('show-portrait-controls'), true);
+      assert.equal(btn.getAttribute('aria-expanded'), 'true');
+      assert.equal(btn.getAttribute('aria-label'), 'Hide controls');
+
+      await btn.dispatch('click');
+      assert.equal(layout.classList.contains('show-portrait-controls'), false);
+      assert.equal(btn.getAttribute('aria-expanded'), 'false');
+      assert.equal(btn.getAttribute('aria-label'), 'Show controls');
       controller.destroy();
     });
 

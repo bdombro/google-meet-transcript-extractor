@@ -18,8 +18,10 @@ import {
   setTabSession,
 } from '../src/shared/storage.js';
 import {
+  handleExternalMessage,
   handleRuntimeMessage,
   handleTabRemoved,
+  isLocalhostSender,
   registerServiceWorkerListeners,
 } from '../src/background/service-worker.js';
 
@@ -201,5 +203,48 @@ describe('service-worker.js', () => {
     assert.equal(registerServiceWorkerListeners(fakeChrome), true);
     assert.equal(typeof onMessageFn, 'function');
     assert.equal(typeof onRemovedFn, 'function');
+  });
+
+  it('proxies chrome.storage.local for authorized localhost preview callers only', async () => {
+    const storage = createMockStorage();
+
+    assert.equal(isLocalhostSender({ origin: 'http://127.0.0.1:4173' }), true);
+    assert.equal(isLocalhostSender({ origin: 'http://localhost:4173' }), true);
+    assert.equal(isLocalhostSender({ origin: 'https://evil.example' }), false);
+
+    const denied = await handleExternalMessage(
+      { type: MESSAGE_TYPES.PREVIEW_STORAGE_GET },
+      { origin: 'https://evil.example' },
+      { storageArea: storage },
+    );
+    assert.deepEqual(denied, { ok: false, error: 'unauthorized_origin' });
+
+    const setRes = await handleExternalMessage(
+      {
+        type: MESSAGE_TYPES.PREVIEW_STORAGE_SET,
+        items: { settings: { mergeSameSpeaker: false } },
+      },
+      { origin: 'http://127.0.0.1:4173' },
+      { storageArea: storage },
+    );
+    assert.deepEqual(setRes, { ok: true });
+
+    const getRes = await handleExternalMessage(
+      { type: MESSAGE_TYPES.PREVIEW_STORAGE_GET, keys: 'settings' },
+      { origin: 'http://localhost:4173' },
+      { storageArea: storage },
+    );
+    assert.deepEqual(getRes, {
+      ok: true,
+      data: { settings: { mergeSameSpeaker: false } },
+    });
+
+    const removeRes = await handleExternalMessage(
+      { type: MESSAGE_TYPES.PREVIEW_STORAGE_REMOVE, keys: 'settings' },
+      { origin: 'http://127.0.0.1:4173' },
+      { storageArea: storage },
+    );
+    assert.deepEqual(removeRes, { ok: true });
+    assert.deepEqual(storage.snapshot(), {});
   });
 });

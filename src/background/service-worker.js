@@ -28,6 +28,78 @@ import { setTabSession, getTabSession, finalizeMeeting } from '../shared/storage
  */
 
 const RECORDING_BADGE_COLOR = '#d93025';
+const PREVIEW_PORT_NAME = 'preview-storage';
+
+/**
+ * Verifies that an external message or port originates from a local preview page.
+ *
+ * @param {{ origin?: string, url?: string }} [sender]
+ * @returns {boolean}
+ */
+export function isLocalhostSender(sender) {
+  const rawOrigin = sender?.origin || sender?.url;
+  if (typeof rawOrigin !== 'string' || !rawOrigin) {
+    return false;
+  }
+  try {
+    const parsed = new URL(rawOrigin);
+    return (
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost')
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Handles external messages from the local preview server (`http://127.0.0.1/*`
+ * or `http://localhost/*`) to proxy `chrome.storage.local` without reloading
+ * the running extension.
+ *
+ * @param {{ type?: string, keys?: unknown, items?: Record<string, unknown> }} message
+ * @param {{ origin?: string, url?: string }} [sender]
+ * @param {ServiceWorkerDeps} [deps={}]
+ * @returns {Promise<{ ok: boolean, data?: Record<string, unknown>, error?: string }>}
+ */
+export async function handleExternalMessage(message, sender, deps = {}) {
+  if (!isLocalhostSender(sender)) {
+    return { ok: false, error: 'unauthorized_origin' };
+  }
+
+  const area = deps.storageArea ?? globalThis.chrome?.storage?.local;
+  if (!area) {
+    return { ok: false, error: 'storage_unavailable' };
+  }
+
+  switch (message?.type) {
+    case MESSAGE_TYPES.PREVIEW_STORAGE_GET: {
+      const keys = message.keys === undefined ? null : message.keys;
+      const data = await area.get(/** @type {any} */ (keys));
+      return { ok: true, data };
+    }
+
+    case MESSAGE_TYPES.PREVIEW_STORAGE_SET: {
+      if (!message.items || typeof message.items !== 'object' || Array.isArray(message.items)) {
+        return { ok: false, error: 'invalid_items' };
+      }
+      await area.set(message.items);
+      return { ok: true };
+    }
+
+    case MESSAGE_TYPES.PREVIEW_STORAGE_REMOVE: {
+      const keys = message.keys;
+      if (typeof keys !== 'string' && !Array.isArray(keys)) {
+        return { ok: false, error: 'invalid_keys' };
+      }
+      await area.remove?.(/** @type {any} */ (keys));
+      return { ok: true };
+    }
+
+    default:
+      return { ok: false, error: 'unknown_message_type' };
+  }
+}
 
 /**
  * Handles runtime messages sent from content scripts or extension UI pages.
@@ -139,6 +211,48 @@ export function registerServiceWorkerListeners(chromeApi = globalThis.chrome) {
 
   chromeApi.tabs.onRemoved.addListener((tabId) => {
     void handleTabRemoved(tabId);
+  });
+
+  /** @type {Set<{ postMessage: (msg: unknown) => void }>} */
+  const externalPorts = new Set();
+
+  chromeApi.runtime.onMessageExternal?.addListener((message, sender, sendResponse) => {
+    handleExternalMessage(message, sender)
+      .then((response) => sendResponse(response))
+      .catch((error) =>
+        sendResponse({
+          ok: false,
+          error: error instanceof Error ? error.message : 'internal_error',
+        }),
+      );
+    return true;
+  });
+
+  chromeApi.runtime.onConnectExternal?.addListener((port) => {
+    if (port?.name !== PREVIEW_PORT_NAME || !isLocalhostSender(port.sender)) {
+      port?.disconnect?.();
+      return;
+    }
+    externalPorts.add(port);
+    port.onDisconnect?.addListener(() => {
+      externalPorts.delete(port);
+    });
+  });
+
+  chromeApi.storage?.onChanged?.addListener((changes, areaName) => {
+    if (areaName && areaName !== 'local') {
+      return;
+    }
+    if (externalPorts.size === 0) {
+      return;
+    }
+    for (const port of externalPorts) {
+      try {
+        port.postMessage({ type: 'STORAGE_CHANGED', changes, areaName: 'local' });
+      } catch {
+        externalPorts.delete(port);
+      }
+    }
   });
 
   return true;

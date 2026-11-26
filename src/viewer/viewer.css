@@ -172,10 +172,14 @@ body {
   user-select: none;
 }
 
+.toggle-row input[type='checkbox'] {
+  margin: 0;
+}
+
 .meeting-list {
   list-style: none;
   margin: 0;
-  padding: 8px;
+  padding: 8px 16px;
   overflow-y: auto;
   flex: 1;
   display: flex;
@@ -198,7 +202,7 @@ body {
 
 .meeting-checkbox {
   flex-shrink: 0;
-  margin: 12px 2px 0 6px;
+  margin: 0px 2px 0 0;
   cursor: pointer;
 }
 
@@ -308,6 +312,16 @@ body {
   margin: 0;
   font-size: 13px;
   color: var(--text-muted);
+}
+
+.meeting-meta-join {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.meeting-meta-join:hover,
+.meeting-meta-join:focus-visible {
+  color: var(--text);
 }
 
 .detail-actions {
@@ -626,5 +640,84 @@ body {
 
   .transcript-preview {
     padding: 24px 20px 12px;
+  }
+}
+
+.portrait-bar {
+  display: none;
+}
+
+@media (orientation: portrait) {
+  .portrait-bar {
+    position: relative;
+    height: 0;
+    z-index: 30;
+    display: block;
+    pointer-events: none;
+  }
+
+  .portrait-tab-btn {
+    position: absolute;
+    top: 0;
+    right: 24px;
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 24px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-top: 0;
+    border-radius: 0 0 8px 8px;
+    background: var(--surface);
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    box-shadow: 0 4px 12px rgb(31 35 40 / 0.12);
+    cursor: pointer;
+    transition: background-color 0.12s ease, color 0.12s ease;
+  }
+
+  .portrait-tab-btn:hover,
+  .portrait-tab-btn:focus-visible {
+    background: var(--surface-hover);
+    color: var(--text);
+    outline: none;
+  }
+
+  .portrait-tab-caret {
+    transition: transform 0.15s ease;
+  }
+
+  .portrait-tab-btn[aria-expanded='true'] .portrait-tab-caret {
+    transform: rotate(180deg);
+  }
+
+  .viewer-layout:not(.show-portrait-controls) {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .viewer-layout:not(.show-portrait-controls) .sidebar,
+  .viewer-layout:not(.show-portrait-controls) .detail-header {
+    display: none;
+  }
+
+  .viewer-layout.show-portrait-controls {
+    grid-template-columns: 1fr;
+    grid-template-rows: 280px 1fr;
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+}
+
+@media (orientation: portrait) and (prefers-color-scheme: dark) {
+  .portrait-tab-btn {
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.36);
   }
 }

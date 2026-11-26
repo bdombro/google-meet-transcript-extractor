@@ -40,6 +40,7 @@ import {
  * @property {Document} [doc] - Document object used to query and update viewer elements.
  * @property {StorageArea} [storageArea] - Storage area override for reading/writing meetings and settings.
  * @property {{ addListener: Function, removeListener?: Function }} [storageOnChanged] - `chrome.storage.onChanged` event target.
+ * @property {{ writeText: (text: string) => Promise<void> }} [clipboard] - Clipboard API for copying YAML.
  * @property {(message: string) => boolean} [confirmFn] - Confirmation prompt function for destructive actions.
  * @property {(filename: string, content: string, mimeType?: string) => void} [downloadFile] - File download handler.
  * @property {(ms: number) => Promise<void>} [sleep] - Delay helper used between staggered multi-file downloads.
@@ -136,13 +137,12 @@ export function buildYamlExport(meeting, settings = {}) {
  * @param {MeetingSession} meeting - Selected meeting session.
  * @returns {string} Summary metadata string.
  */
-function formatMeetingMeta(meeting) {
-  const code = meeting.meetingCode || '—';
+function formatMeetingMetaSuffix(meeting) {
   const started = meeting.startedAt ? new Date(meeting.startedAt).toLocaleString() : '—';
   const count = Array.isArray(meeting.entries) ? meeting.entries.length : 0;
   const entryLabel = count === 1 ? '1 caption' : `${count} captions`;
   const status = meeting.status || 'unknown';
-  return `${code} • ${started} • ${entryLabel} • ${status}`;
+  return `${started} • ${entryLabel} • ${status}`;
 }
 
 /**
@@ -180,6 +180,7 @@ export async function initViewer(deps = {}) {
 
   const storageArea = deps.storageArea;
   const storageOnChanged = deps.storageOnChanged ?? globalThis.chrome?.storage?.onChanged;
+  const clipboard = deps.clipboard ?? globalThis.navigator?.clipboard;
   const confirmFn =
     deps.confirmFn ??
     (typeof globalThis.confirm === 'function' ? globalThis.confirm.bind(globalThis) : () => true);
@@ -237,12 +238,19 @@ export async function initViewer(deps = {}) {
     doc.getElementById('download-schema-btn')
   );
   const extensionVersionEl = doc.getElementById('extension-version');
+  const viewerLayoutEl = doc.getElementById('viewer-layout');
+  const portraitToggleBtn = /** @type {HTMLButtonElement | null} */ (
+    doc.getElementById('portrait-toggle-btn')
+  );
   const actionsMenuBtn = /** @type {HTMLButtonElement | null} */ (
     doc.getElementById('actions-menu-btn')
   );
   const actionsMenuEl = doc.getElementById('actions-menu');
   const editYamlBtn = /** @type {HTMLButtonElement | null} */ (
     doc.getElementById('edit-yaml-btn')
+  );
+  const copyYamlBtn = /** @type {HTMLButtonElement | null} */ (
+    doc.getElementById('copy-yaml-btn')
   );
   const saveYamlBtn = /** @type {HTMLButtonElement | null} */ (
     doc.getElementById('save-yaml-btn')
@@ -274,6 +282,9 @@ export async function initViewer(deps = {}) {
   let importFailures = [];
   let isEditing = false;
   let isMenuOpen = false;
+  let showPortraitControls = false;
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let copyResetTimer = null;
   let renderedMeetingId = null;
   /** @type {HTMLParagraphElement | null} */
   let meetingSummaryEl = null;
@@ -324,6 +335,21 @@ export async function initViewer(deps = {}) {
     }
   }
 
+  function handlePortraitToggle() {
+    showPortraitControls = !showPortraitControls;
+    if (showPortraitControls) {
+      viewerLayoutEl?.classList?.add('show-portrait-controls');
+    } else {
+      viewerLayoutEl?.classList?.remove('show-portrait-controls');
+    }
+    if (portraitToggleBtn) {
+      const label = showPortraitControls ? 'Hide controls' : 'Show controls';
+      portraitToggleBtn.setAttribute('aria-expanded', String(showPortraitControls));
+      portraitToggleBtn.setAttribute('aria-label', label);
+      portraitToggleBtn.title = label;
+    }
+  }
+
   function syncMode(selected) {
     if (isEditing && isMenuOpen) {
       setMenuOpen(false);
@@ -333,6 +359,9 @@ export async function initViewer(deps = {}) {
     }
     if (editYamlBtn) {
       editYamlBtn.disabled = !selected;
+    }
+    if (copyYamlBtn) {
+      copyYamlBtn.disabled = !selected;
     }
     if (saveYamlBtn) saveYamlBtn.hidden = !isEditing;
     if (cancelEditBtn) cancelEditBtn.hidden = !isEditing;
@@ -494,7 +523,20 @@ export async function initViewer(deps = {}) {
       meetingTitleEl.textContent = selected.title || selected.meetingCode || 'Untitled Meeting';
     }
     if (meetingMetaEl) {
-      meetingMetaEl.textContent = formatMeetingMeta(selected);
+      const suffix = formatMeetingMetaSuffix(selected);
+      meetingMetaEl.textContent = '';
+      if (selected.url) {
+        const joinLink = doc.createElement('a');
+        joinLink.className = 'meeting-meta-join';
+        joinLink.href = selected.url;
+        joinLink.textContent = 'join';
+        joinLink.target = '_blank';
+        joinLink.rel = 'noreferrer';
+        meetingMetaEl.appendChild(joinLink);
+        meetingMetaEl.appendChild(doc.createTextNode(` • ${suffix}`));
+      } else {
+        meetingMetaEl.textContent = `— • ${suffix}`;
+      }
     }
     if (previewEl) {
       const entries = Array.isArray(selected.entries) ? selected.entries : [];
@@ -926,6 +968,28 @@ export async function initViewer(deps = {}) {
     renderDetail();
   }
 
+  async function handleCopy() {
+    const selected = meetings.find((m) => m.id === selectedId);
+    if (!selected) return;
+
+    setMenuOpen(false);
+    if (!clipboard?.writeText) return;
+
+    const { yaml } = buildYamlExport(selected, settings);
+    await clipboard.writeText(yaml);
+
+    if (copyYamlBtn) {
+      copyYamlBtn.textContent = 'Copied!';
+      if (copyResetTimer) {
+        clearTimeout(copyResetTimer);
+      }
+      copyResetTimer = setTimeout(() => {
+        copyYamlBtn.textContent = 'Copy YAML';
+        copyResetTimer = null;
+      }, 1500);
+    }
+  }
+
   function handleDownload() {
     const selected = meetings.find((m) => m.id === selectedId);
     if (!selected) return;
@@ -1013,10 +1077,12 @@ export async function initViewer(deps = {}) {
   selectAllCheckbox?.addEventListener('change', handleSelectAllChange);
   downloadSelectedBtn?.addEventListener('click', handleDownloadSelected);
   deleteSelectedBtn?.addEventListener('click', handleDeleteSelected);
+  portraitToggleBtn?.addEventListener('click', handlePortraitToggle);
   actionsMenuBtn?.addEventListener('click', handleMenuToggle);
   doc.addEventListener?.('click', handleDocumentClick);
   doc.addEventListener?.('keydown', handleDocumentKeyDown);
   editYamlBtn?.addEventListener('click', handleEdit);
+  copyYamlBtn?.addEventListener('click', handleCopy);
   saveYamlBtn?.addEventListener('click', handleSaveEdit);
   cancelEditBtn?.addEventListener('click', handleCancelEdit);
   downloadYamlBtn?.addEventListener('click', handleDownload);
@@ -1039,6 +1105,10 @@ export async function initViewer(deps = {}) {
       importFailures: importFailures.map((failure) => ({ ...failure })),
     }),
     destroy: () => {
+      if (copyResetTimer) {
+        clearTimeout(copyResetTimer);
+        copyResetTimer = null;
+      }
       searchInput?.removeEventListener('input', handleSearchInput);
       mergeToggle?.removeEventListener('change', handleMergeToggle);
       importYamlBtn?.removeEventListener('click', handleImportClick);
@@ -1046,10 +1116,12 @@ export async function initViewer(deps = {}) {
       selectAllCheckbox?.removeEventListener('change', handleSelectAllChange);
       downloadSelectedBtn?.removeEventListener('click', handleDownloadSelected);
       deleteSelectedBtn?.removeEventListener('click', handleDeleteSelected);
+      portraitToggleBtn?.removeEventListener('click', handlePortraitToggle);
       actionsMenuBtn?.removeEventListener('click', handleMenuToggle);
       doc.removeEventListener?.('click', handleDocumentClick);
       doc.removeEventListener?.('keydown', handleDocumentKeyDown);
       editYamlBtn?.removeEventListener('click', handleEdit);
+      copyYamlBtn?.removeEventListener('click', handleCopy);
       saveYamlBtn?.removeEventListener('click', handleSaveEdit);
       cancelEditBtn?.removeEventListener('click', handleCancelEdit);
       downloadYamlBtn?.removeEventListener('click', handleDownload);

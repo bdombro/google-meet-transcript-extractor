@@ -3,15 +3,9 @@
 Capture Google Meet live captions directly into local YAML files -- no meeting bots, no cloud audio uploads, no build step, and no brittle CSS class selectors.
 
 ## Why
+Google Meet's built-in live captions disappear the moment you close the tab. Google's official transcript features are clunky and often unavailable, Gemini notes are awful, and third-party note-taker bots are also awful plus store your data on their servers.
 
-Google Meet's built-in live captions disappear the moment you close the tab. Native Meet transcripts and Gemini notes depend on host settings, Workspace plan tiers, or recording permissions you don't always have, and third-party note-taker bots announce themselves in your call and ship your conversation to someone else's servers.
-
-Copying the captions DOM yourself almost works, except two things break naive scrapers:
-
-1. Google ships minified, hashed class names (`nMcdL`, `ygicle`, `NWpY1d`) that rotate on deploys.
-2. Meet updates the active speaker's caption node in place word-by-word and prunes older DOM nodes in long calls.
-
-This extension side-steps both. It anchors only on stable semantic attributes (`role="region"`, `aria-label`, `aria-pressed`, heading/tag structure), tracks every caption element with a `WeakMap` so in-place edits update cleanly without duplicates or lost history, and stores everything locally in `chrome.storage.local`.
+This extension captures transcripts from captions locally and automatically, and gives you a clean, pragmattic transcripts and a pleasant dashboard+viewer to watch and save captions in useful ways. Plus it's OSS so you can scan and trust it easily.
 
 ## Usage
 
@@ -35,7 +29,7 @@ This extension side-steps both. It anchors only on stable semantic attributes (`
 - **Download Schema** to save [transcript.schema.json](./transcript.schema.json) for editor and validator support.
 - Multi-select meetings with checkboxes to **Download** multiple `.yaml` files or **Delete** selected transcripts at once.
 - Toggle **Merge consecutive speaker turns** live in the transcript view and YAML downloads.
-- Open the top-right actions menu (`☰`) to **Edit YAML**, **Download**, **Download Schema**, or **Delete** a meeting, or use **Clear All** in the sidebar.
+- Open the top-right actions menu (`☰`) to **Edit YAML**, **Copy YAML**, **Download**, **Download Schema**, or **Delete** a meeting, or use **Clear All** in the sidebar.
 
 ### Exported YAML format
 
