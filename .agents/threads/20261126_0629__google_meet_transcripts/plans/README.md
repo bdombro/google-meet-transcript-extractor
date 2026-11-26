@@ -1,9 +1,8 @@
 <!-- Generated from the thread-ctx template: templates/plans-README.md -->
 # Plans
 
-This directory owns design, plan, and task artifacts for the resolved thread. `design`,
-`plan-suggestions`, and `swarm-mode` reuse this root and colocate per-feature design and
-swarm artifacts under `<plan>/`; none should create a separate planning directory.
+This directory is for thread-local swarm artifacts and standalone suggestions.
+Shared plans live under [workspace epics](../../../epics/README.md).
 
 ## Who
 
@@ -15,9 +14,7 @@ authors, refiners, executors, and scribes write only their assigned files.
 - `README.md`: this index and operating guide
 - `.gitignore`: plan-owned local-file policy
 - `*.md`: a standalone `plan-suggestions` artifact
-- `<plan>/`: one colocated feature directory for design and swarm execution
-- `<plan>/design/`: numbered UI/TUI and technical specs (`D<n>_<title>.md`) (`design`)
-- `<plan>/design/assets/`: `preview.html` index, numbered state HTML/CSS, and snapshots in `generated/` (`design`)
+- `<plan>/`: legacy thread-local swarm directory
 - `<plan>/map.md`: tasks, dependencies, status, estimates, gates, and acceptance (`swarm-mode`)
 - `<plan>/architecture.md`: plan-specific architecture and boundaries (`swarm-mode`)
 - `<plan>/conventions.md`: validation and implementation guidance (`swarm-mode`)
@@ -29,7 +26,7 @@ authors, refiners, executors, and scribes write only their assigned files.
 
 1. Resolve the thread with `thread-ctx` before writing here.
 2. Reuse an existing `<plan>/` directory whenever its feature/goal matches; otherwise
-   create `<YYYYMMDD_HHMM__feature>/` for designs/swarms or `<YYYYMMDD_HHMM__plan>.md`
+   create `<YYYYMMDD_HHMM__feature>/` for thread-local swarms or `<YYYYMMDD_HHMM__plan>.md`
    for standalone suggestion plans.
 3. Keep one canonical source of truth per concern. Point `state.md` and task files at
    the feature's design/plan docs rather than copying specs.
@@ -40,13 +37,12 @@ authors, refiners, executors, and scribes write only their assigned files.
 
 ## Copy or move
 
-`thread-ctx` coordinates the destination and reference policy. `design` prompts for
-`design/` (numbered specs + `assets/`), `plan-suggestions` prompts for standalone plans,
-and `swarm-mode` prompts for swarm-owned artifacts and swarms.
-Neither skill treats all plans as selected by default. Update this index only for
+`thread-ctx` coordinates the destination and reference policy. Select standalone
+plans through `plan-suggestions` and swarm artifacts through `swarm-mode`. Transfer
+shared epic plans separately. Update this index only for
 selected artifacts, and remove a moved source entry only after destination
 verification. The last transfer prompt is `Additional instructions`.
 
 ## Index
 
-- ⬜ [20261126_1013__search](20261126_1013__search/design/D1_search_ui.md): Transcript viewer cross-meeting search end-state UI design and WebP previews.
+Cross-meeting search moved to [P1](../../../epics/E1__transcript_viewer/plans/P1__cross_meeting_search/README.md).

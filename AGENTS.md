@@ -10,6 +10,7 @@
 - Wrap transcript entry `text` in YAML literal blocks and wrap text at 120 characters at word boundaries.
 - Preserve zero-dependency, no-build-step browser extension conventions.
 - Thread artifacts live in `.agents/threads`; read `.agents/threads/README.md` before creating or resuming thread work.
+- Shared plans live under `.agents/epics`; read `.agents/epics/README.md` before creating or working on an epic plan.
 
 ## File index
 
@@ -24,6 +25,11 @@
 - [manifest.json](./manifest.json) - Chrome MV3 extension manifest and permissions.
 - [package.json](./package.json) - Node package metadata and test/preview scripts.
 - [transcript.schema.json](./transcript.schema.json) - JSON Schema for pure YAML meeting transcript exports.
+
+### Agent workspace
+
+- [.agents/epics/README.md](./.agents/epics/README.md) - Shared epic and plan index, branch and snapshot policy.
+- [.agents/threads/README.md](./.agents/threads/README.md) - Thread artifact conventions and index.
 
 ### Source: background
 

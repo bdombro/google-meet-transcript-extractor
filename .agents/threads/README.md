@@ -9,7 +9,7 @@ Delegated agents may write only the files assigned to them.
 
 ## What
 
-This is the durable home for thread-specific state, plans, transcript summaries, and
+This is the durable home for thread-specific state, transcript summaries, and
 coordination data. Each child directory represents one conversation thread. Source code
 and general project documentation stay in their normal repository locations.
 
@@ -43,18 +43,18 @@ replaying the whole conversation or choosing among duplicate thread directories.
 
 Ask `thread-ctx` to coordinate the transfer. It owns destination validation, root
 index updates, transcript selection, reference policy, and the final
-`Additional instructions` prompt. Follow `design`, `plan-suggestions`, and `swarm-mode`
-selection rules for colocated plans, designs, and swarm-owned state; copy a move
-destination and verify it before removing selected source artifacts.
+`Additional instructions` prompt. Follow the owning skills for legacy thread-local
+artifacts. Shared epic plans stay in place unless explicitly selected separately.
+Verify a move destination before removing selected source artifacts.
 
 ## Skills
 
 - `thread-ctx`: resolves identity, owns this directory's templates, and handles
   transcript find/capture/summary plus `/thread-ctx continue`
-- `design`: stores numbered end-state specs and `assets/` under `plans/<plan>/design/`
-- `plan-suggestions`: stores standalone follow-up and multi-item plans under `plans/*.md`
-- `swarm-mode`: stores state, workspace context, `map.md`/tasks/decisions under
-  `plans/<plan>/`, and coordination data
+- Shared epic plans live under [workspace epics](../epics/README.md). Link to them
+  from the thread's `README.md`; don't copy their design or status into the thread.
+- `plan-suggestions`: stores `suggestions.md` in the shared plan
+- `swarm-mode`: stores its state, map, tasks, decisions, and local bus in the shared plan
 - Other skills may write here only when they document an owned path and reuse the
   resolved thread
 
@@ -66,24 +66,15 @@ Every path is conventional and optional unless the owning skill says otherwise.
 threads/
 ├── README.md
 └── <thread-dir>/
-    ├── state.md
-    ├── workspace.md
-    ├── bus.db
-    ├── plans/
+    ├── README.md (links to shared epic plans)
+    ├── state.md (legacy swarm)
+    ├── workspace.md (legacy swarm)
+    ├── bus.db (legacy swarm)
+    ├── plans/ (legacy)
     │   ├── README.md
     │   ├── .gitignore
     │   ├── <suggestion-plan>.md
     │   └── <plan>/
-    │       ├── design/
-    │       │   ├── D1_<title>.md
-    │       │   ├── D2_<title>.md
-    │       │   └── assets/
-    │       │       ├── preview.html
-    │       │       ├── shared.css
-    │       │       ├── S<n>__<component>__<state>.html
-    │       │       ├── S<n>__<component>__<state>.css (optional)
-    │       │       └── generated/
-    │       │           └── S<n>__<component>__<state>.webp
     │       ├── map.md
     │       ├── architecture.md
     │       ├── conventions.md
@@ -108,15 +99,12 @@ threads/
 
 ### Thread files and directories
 
-- `<thread-dir>/state.md`: resume state for `swarm-mode`: request, decisions,
-  authorizations, active plans, and open questions
-- `<thread-dir>/workspace.md`: scoped durable workspace facts and pointers
-- `<thread-dir>/bus.db`: `swarm-mode` coordination database; access through its scripts,
-  never hand-written SQL
-- `<thread-dir>/plans/`: colocated feature/plan folders (`design/` with numbered specs and
-  `assets/`, `map.md`, task contracts, decisions, and architecture/convention docs) plus
-  standalone `plan-suggestions` files. Its `README.md` is the plan index; its
-  `.gitignore` is owned by the planning skills.
+- `<thread-dir>/state.md`, `workspace.md`, `bus.db`: legacy swarm state.
+  New swarms keep them beside the plan map.
+- `<thread-dir>/README.md`: links to plans in `.agents/epics/`; several threads may
+  link to the same plan.
+- `<thread-dir>/plans/`: legacy thread-local swarm folders and standalone
+  `plan-suggestions` files. Don't create shared epic plans here.
 - `<thread-dir>/transcripts/`: transcript index and transcript-specific ignore policy
 - `<thread-dir>/transcripts/<transcript-id>/`: one transcript capture set
   - `transcript-nothink.yaml`: verbatim transcript without thinking
