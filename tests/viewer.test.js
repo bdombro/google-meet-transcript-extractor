@@ -169,88 +169,291 @@ describe('viewer.js', () => {
 
   describe('initViewer import, multi-select, and multi-download', () => {
     function createMockDoc() {
-      const elementsById = new Map();
+      const docListeners = new Map();
+      const flushMicrotasks = async () => {
+        await Promise.resolve();
+        await new Promise((resolve) => queueMicrotask(resolve));
+      };
 
-      function makeEl(tag, id = '') {
+      function getNextSibling(node) {
+        const list = node.parentNode?.childNodes;
+        if (!list) return null;
+        const idx = list.indexOf(node);
+        return idx >= 0 && idx + 1 < list.length ? list[idx + 1] : null;
+      }
+
+      function getPrevSibling(node) {
+        const list = node.parentNode?.childNodes;
+        if (!list) return null;
+        const idx = list.indexOf(node);
+        return idx > 0 ? list[idx - 1] : null;
+      }
+
+      function makeTextNode(value) {
+        const node = {
+          nodeType: 3,
+          data: String(value),
+          ownerDocument: null,
+          parentNode: null,
+          get textContent() {
+            return node.data;
+          },
+          set textContent(v) {
+            node.data = String(v);
+          },
+          get nextSibling() {
+            return getNextSibling(node);
+          },
+          get previousSibling() {
+            return getPrevSibling(node);
+          },
+          remove() {
+            node.parentNode?.removeChild(node);
+          },
+        };
+        node.ownerDocument = doc;
+        return node;
+      }
+
+      function makeCommentNode(value) {
+        const node = {
+          nodeType: 8,
+          data: String(value),
+          ownerDocument: null,
+          parentNode: null,
+          get nextSibling() {
+            return getNextSibling(node);
+          },
+          get previousSibling() {
+            return getPrevSibling(node);
+          },
+          remove() {
+            node.parentNode?.removeChild(node);
+          },
+        };
+        node.ownerDocument = doc;
+        return node;
+      }
+
+      function makeEl(tag, namespaceURI = 'http://www.w3.org/1999/xhtml') {
         const listeners = new Map();
-        const children = [];
+        const childNodes = [];
         const classes = new Set();
         const attrs = new Map();
+        let typeVal = '';
+        let valueVal = '';
+        let checkedVal = false;
+        let indeterminateVal = false;
+        let disabledVal = false;
+        let hiddenVal = false;
+        let titleVal = '';
+
+        const setClassesFromString = (val) => {
+          classes.clear();
+          String(val ?? '')
+            .split(/\s+/)
+            .filter(Boolean)
+            .forEach((c) => classes.add(c));
+        };
+
         const el = {
+          nodeType: 1,
           tagName: tag.toUpperCase(),
-          id,
-          type: '',
-          value: '',
-          checked: false,
-          indeterminate: false,
-          disabled: false,
-          hidden: false,
-          href: '',
+          localName: tag.toLowerCase(),
+          namespaceURI,
+          ownerDocument: null,
           scrollTop: 0,
           scrollHeight: 640,
           clientHeight: 640,
-          get textContent() {
-            return text + children.map((child) => child.textContent).join('');
-          },
-          set textContent(value) {
-            text = String(value);
-            children.length = 0;
+          style: {
+            cssText: '',
+            setProperty(k, v) {
+              this[k] = v;
+            },
           },
           dataset: {},
           files: [],
-          children,
+          childNodes,
           parentNode: null,
+          get children() {
+            return childNodes.filter((node) => node.nodeType === 1);
+          },
+          get firstChild() {
+            return childNodes[0] ?? null;
+          },
+          get lastChild() {
+            return childNodes[childNodes.length - 1] ?? null;
+          },
+          get nextSibling() {
+            return getNextSibling(el);
+          },
+          get previousSibling() {
+            return getPrevSibling(el);
+          },
+          get attributes() {
+            return Array.from(attrs, ([name, value]) => ({ name, value }));
+          },
+          get id() {
+            return attrs.get('id') ?? '';
+          },
+          set id(v) {
+            if (v === '' || v == null) attrs.delete('id');
+            else attrs.set('id', String(v));
+          },
+          get type() {
+            return typeVal;
+          },
+          set type(v) {
+            typeVal = String(v ?? '');
+          },
+          get value() {
+            return valueVal;
+          },
+          set value(v) {
+            valueVal = String(v ?? '');
+          },
+          get checked() {
+            return checkedVal;
+          },
+          set checked(v) {
+            checkedVal = Boolean(v);
+          },
+          get indeterminate() {
+            return indeterminateVal;
+          },
+          set indeterminate(v) {
+            indeterminateVal = Boolean(v);
+          },
+          get disabled() {
+            return disabledVal;
+          },
+          set disabled(v) {
+            disabledVal = Boolean(v);
+          },
+          get hidden() {
+            return hiddenVal;
+          },
+          set hidden(v) {
+            hiddenVal = Boolean(v);
+          },
+          get title() {
+            return titleVal;
+          },
+          set title(v) {
+            titleVal = String(v ?? '');
+          },
+          get href() {
+            return attrs.get('href') ?? '';
+          },
+          set href(v) {
+            if (v == null) attrs.delete('href');
+            else attrs.set('href', String(v));
+          },
+          get target() {
+            return attrs.get('target') ?? '';
+          },
+          set target(v) {
+            if (v == null) attrs.delete('target');
+            else attrs.set('target', String(v));
+          },
+          get textContent() {
+            return childNodes.map((child) => child.textContent).join('');
+          },
+          set textContent(value) {
+            for (const child of childNodes) {
+              child.parentNode = null;
+            }
+            childNodes.length = 0;
+            const str = String(value ?? '');
+            if (str !== '') {
+              const textNode = makeTextNode(str);
+              textNode.parentNode = el;
+              childNodes.push(textNode);
+            }
+          },
           classList: {
-            add: (...c) => c.forEach((x) => classes.add(x)),
-            remove: (...c) => c.forEach((x) => classes.delete(x)),
+            add: (...c) => {
+              c.forEach((x) => classes.add(x));
+              attrs.set('class', Array.from(classes).join(' '));
+            },
+            remove: (...c) => {
+              c.forEach((x) => classes.delete(x));
+              attrs.set('class', Array.from(classes).join(' '));
+            },
             contains: (c) => classes.has(c),
           },
           set className(val) {
-            classes.clear();
-            String(val)
-              .split(/\s+/)
-              .filter(Boolean)
-              .forEach((c) => classes.add(c));
+            setClassesFromString(val);
+            attrs.set('class', Array.from(classes).join(' '));
           },
           get className() {
             return Array.from(classes).join(' ');
           },
           set innerHTML(val) {
             if (val === '') {
-              children.length = 0;
+              for (const child of childNodes) {
+                child.parentNode = null;
+              }
+              childNodes.length = 0;
             }
           },
           get innerHTML() {
             return '';
           },
-          setAttribute: (k, v) => attrs.set(k, String(v)),
+          setAttribute: (k, v) => {
+            const str = String(v);
+            attrs.set(k, str);
+            if (k === 'class') {
+              setClassesFromString(str);
+            } else if (k.startsWith('data-')) {
+              const camel = k
+                .slice(5)
+                .replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+              el.dataset[camel] = str;
+            }
+          },
           getAttribute: (k) => attrs.get(k) ?? null,
-          removeAttribute: (k) => attrs.delete(k),
-          contains: (node) => node === el || children.some((child) => child.contains?.(node)),
+          removeAttribute: (k) => {
+            attrs.delete(k);
+            if (k === 'class') {
+              classes.clear();
+            }
+          },
+          contains: (node) =>
+            node === el || childNodes.some((child) => child.contains?.(node)),
           appendChild: (child) => {
+            if (child.parentNode) {
+              child.parentNode.removeChild(child);
+            }
             child.parentNode = el;
-            children.push(child);
+            childNodes.push(child);
             return child;
           },
           insertBefore: (child, before) => {
+            if (child.parentNode) {
+              child.parentNode.removeChild(child);
+            }
             child.parentNode = el;
-            const index = before ? children.indexOf(before) : -1;
-            if (index === -1) children.push(child);
-            else children.splice(index, 0, child);
+            const index = before ? childNodes.indexOf(before) : -1;
+            if (index === -1) childNodes.push(child);
+            else childNodes.splice(index, 0, child);
             return child;
           },
           replaceChild: (next, current) => {
-            const index = children.indexOf(current);
+            if (next.parentNode) {
+              next.parentNode.removeChild(next);
+            }
+            const index = childNodes.indexOf(current);
             if (index !== -1) {
-              children[index] = next;
+              childNodes[index] = next;
               next.parentNode = el;
               current.parentNode = null;
             }
             return current;
           },
           removeChild: (child) => {
-            const index = children.indexOf(child);
-            if (index !== -1) children.splice(index, 1);
+            const index = childNodes.indexOf(child);
+            if (index !== -1) childNodes.splice(index, 1);
             child.parentNode = null;
             return child;
           },
@@ -267,57 +470,44 @@ describe('viewer.js', () => {
             const idx = list.indexOf(fn);
             if (idx >= 0) list.splice(idx, 1);
           },
-          dispatch: async (type) => {
+          dispatch: async (type, eventInit = {}) => {
+            const event = {
+              target: el,
+              stopPropagation() {},
+              preventDefault() {},
+              ...eventInit,
+            };
             for (const fn of [...(listeners.get(type) ?? [])]) {
-              await fn({ target: el });
+              await fn.call(el, event);
             }
+            await flushMicrotasks();
           },
         };
-        let text = '';
-        if (id) elementsById.set(id, el);
+        el.ownerDocument = doc;
         return el;
       }
 
-      for (const [id, tag] of [
-        ['search-input', 'input'],
-        ['merge-speaker-toggle', 'input'],
-        ['import-yaml-btn', 'button'],
-        ['import-yaml-input', 'input'],
-        ['select-all-checkbox', 'input'],
-        ['selected-count', 'span'],
-        ['download-selected-btn', 'button'],
-        ['delete-selected-btn', 'button'],
-        ['clear-all-btn', 'button'],
-        ['meeting-list', 'ul'],
-        ['meeting-title', 'h2'],
-        ['meeting-meta', 'p'],
-        ['viewer-layout', 'div'],
-        ['portrait-toggle-btn', 'button'],
-        ['actions-menu-btn', 'button'],
-        ['actions-menu', 'div'],
-        ['edit-yaml-btn', 'button'],
-        ['copy-yaml-btn', 'button'],
-        ['save-yaml-btn', 'button'],
-        ['cancel-edit-btn', 'button'],
-        ['download-yaml-btn', 'button'],
-        ['download-schema-btn', 'button'],
-        ['delete-meeting-btn', 'button'],
-        ['transcript-preview', 'div'],
-        ['transcript-scroll-container', 'section'],
-        ['yaml-editor-panel', 'div'],
-        ['yaml-editor', 'textarea'],
-        ['yaml-editor-error', 'p'],
-      ]) {
-        makeEl(tag, id);
+      function findById(node, id) {
+        if (node.nodeType === 1 && node.id === id) {
+          return node;
+        }
+        if (node.childNodes) {
+          for (const child of node.childNodes) {
+            const found = findById(child, id);
+            if (found) return found;
+          }
+        }
+        return null;
       }
 
-      elementsById.get('actions-menu').hidden = true;
-      const docListeners = new Map();
-
-      return {
-        getElementById: (id) => elementsById.get(id) ?? null,
+      const doc = {
+        nodeType: 9,
+        body: null,
+        getElementById: (id) => (doc.body ? findById(doc.body, id) : null),
         createElement: (tag) => makeEl(tag),
-        createTextNode: (value) => ({ textContent: String(value) }),
+        createElementNS: (ns, tag) => makeEl(tag, ns),
+        createTextNode: (value) => makeTextNode(value),
+        createComment: (value) => makeCommentNode(value),
         addEventListener: (type, fn) => {
           if (!docListeners.has(type)) docListeners.set(type, []);
           docListeners.get(type).push(fn);
@@ -332,8 +522,17 @@ describe('viewer.js', () => {
           for (const fn of [...(docListeners.get(type) ?? [])]) {
             await fn(event);
           }
+          await flushMicrotasks();
         },
       };
+
+      const body = makeEl('body');
+      const app = makeEl('div');
+      app.id = 'app';
+      body.appendChild(app);
+      doc.body = body;
+
+      return doc;
     }
 
     it('renders meeting details and safe speaker turns, and applies the merge toggle to downloads', async () => {
@@ -638,6 +837,94 @@ describe('viewer.js', () => {
       assert.equal(controller.getState().checkedIds.length, 0);
 
       controller.destroy();
+    });
+
+    it('syncs live storage.onChanged updates, preserves keyed nodes, and follows bottom only within 24px', async () => {
+      const m1 = structuredClone(SAMPLE_MEETINGS[0]);
+      const m2 = structuredClone(SAMPLE_MEETINGS[1]);
+      const storage = createMockStorage({ meetings: { [m1.id]: m1 } });
+      const doc = createMockDoc();
+      const controller = await initViewer({
+        doc,
+        storageArea: storage,
+        storageOnChanged: storage.onChanged,
+      });
+
+      const listEl = doc.getElementById('meeting-list');
+      const firstRow = listEl.children[0];
+      const container = doc.getElementById('transcript-scroll-container');
+      container.scrollTop = 100;
+      container.scrollHeight = 800;
+      container.clientHeight = 640;
+
+      await storage.set({ meetings: { [m1.id]: m1, [m2.id]: m2 } });
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      assert.equal(listEl.children.length, 2);
+      // m2 is newer so it renders first; keyed reconciliation reuses m1's <li> row.
+      assert.equal(listEl.children[1], firstRow);
+      assert.equal(container.scrollTop, 100);
+
+      // Move within 24px of bottom and verify live update auto-follows.
+      container.scrollTop = 140;
+      container.scrollHeight = 800;
+      const updatedM1 = structuredClone(m1);
+      updatedM1.entries.push({
+        id: 'e7',
+        speaker: 'Bob Smith',
+        text: 'Live caption update.',
+        avatarUrl: null,
+        timestamp: '2026-03-10T15:04:00.000Z',
+        updatedAt: '2026-03-10T15:04:00.000Z',
+      });
+      await storage.set({ meetings: { [m1.id]: updatedM1, [m2.id]: m2 } });
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      assert.equal(container.scrollTop, container.scrollHeight);
+      assert.match(doc.getElementById('transcript-preview').textContent, /Live caption update/);
+      controller.destroy();
+    });
+
+    it('switches meetings from sidebar, deletes meetings, clears all, and unmounts cleanly on destroy', async () => {
+      const m1 = structuredClone(SAMPLE_MEETINGS[0]);
+      const m2 = structuredClone(SAMPLE_MEETINGS[1]);
+      const storage = createMockStorage({ meetings: { [m1.id]: m1, [m2.id]: m2 } });
+      const doc = createMockDoc();
+      const controller = await initViewer({
+        doc,
+        storageArea: storage,
+        storageOnChanged: storage.onChanged,
+        confirmFn: () => true,
+      });
+
+      const listEl = doc.getElementById('meeting-list');
+      // Sorted newest-first: m2 (Design Crit) is index 0, m1 (Weekly Engineering Sync) is index 1.
+      assert.equal(doc.getElementById('meeting-title').textContent, 'Design Crit');
+
+      await doc.getElementById('edit-yaml-btn').dispatch('click');
+      assert.equal(doc.getElementById('yaml-editor-panel').hidden, false);
+
+      // Click second meeting button in sidebar; should leave edit mode and select m1.
+      const secondMeetingBtn = listEl.children[1].children[0].children[1];
+      await secondMeetingBtn.dispatch('click');
+      assert.equal(doc.getElementById('yaml-editor-panel').hidden, true);
+      assert.equal(doc.getElementById('meeting-title').textContent, 'Weekly Engineering Sync');
+      assert.equal(secondMeetingBtn.classList.contains('is-selected'), true);
+
+      // Delete single meeting via menu item.
+      await doc.getElementById('delete-meeting-btn').dispatch('click');
+      assert.equal(controller.getState().meetings.length, 1);
+      assert.equal(doc.getElementById('meeting-title').textContent, 'Design Crit');
+
+      // Clear all meetings.
+      await doc.getElementById('clear-all-btn').dispatch('click');
+      assert.equal(controller.getState().meetings.length, 0);
+      assert.equal(doc.getElementById('meeting-title').textContent, 'No transcripts saved');
+      assert.equal(doc.getElementById('transcript-preview').textContent, 'No transcripts captured yet.');
+
+      controller.destroy();
+      assert.equal(doc.getElementById('app').childNodes.length, 0);
+      assert.equal(doc.getElementById('meeting-list'), null);
     });
   });
 });

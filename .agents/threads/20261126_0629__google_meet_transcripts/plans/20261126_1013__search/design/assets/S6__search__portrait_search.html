@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>S6: Portrait View (Controls Collapsed Over Full-Height Search Results)</title>
+    <!-- Rule: Save this page as S<n>__<component>__<state>.html. Use lowercase snake_case descriptors and a stable plan-wide ID. -->
+    <!-- Rule: Load shared styles first. Include the same-stem stylesheet only when this state needs its own styles. -->
+    <link rel="stylesheet" href="./shared.css" />
+    <link rel="stylesheet" href="./S6__search__portrait_search.css" />
+  </head>
+  <body>
+    <main id="preview" class="sdp-canvas"></main>
+    <!-- Rule: Use Preact + HTM and synthetic data by default. Keep exactly one visible data-state root with the filename's ID. -->
+    <script type="module">
+      import { html, render } from '/__design-vendor/htm-preact.mjs';
+
+      render(html`
+        <section class="sdp-screen" data-state="S6">
+          <p class="sdp-state-label">S6: Portrait View (Controls Collapsed Over Full-Height Search Results)</p>
+          <div class="sdp-portrait-frame">
+            <span class="sdp-portrait-tab">controls ▾</span>
+            <div class="sdp-results sdp-results-portrait">
+              <article class="sdp-group">
+                <div class="sdp-group-header">
+                  <div>
+                    <h4 class="sdp-group-title">Product Team Sync</h4>
+                    <div class="sdp-group-meta">March 10, 2026</div>
+                  </div>
+                  <span class="sdp-match-count">2 matches</span>
+                </div>
+                <div class="sdp-hit">
+                  <div class="sdp-hit-head"><span class="sdp-speaker"><span class="sdp-speaker-prefix">> </span>Priya Shah</span> <span class="sdp-time">15:06:00</span></div>
+                  <p class="sdp-text">That aligns with what I saw in <mark class="sdp-mark">staging</mark>. The <mark class="sdp-mark">retry</mark> behavior is stable now.</p>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+      `, document.getElementById('preview'));
+    </script>
+  </body>
+</html>

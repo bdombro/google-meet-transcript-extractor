@@ -49,11 +49,18 @@
 - [src/shared/types.js](./src/shared/types.js) - Shared constants and JSDoc data contracts.
 - [src/shared/yaml.js](./src/shared/yaml.js) - Pure YAML rendering/parsing, 120-character text wrapping, filenames, and timezone handling.
 
+### Source: vendor
+
+- [src/vendor/htm-preact.mjs](./src/vendor/htm-preact.mjs) - Vendored HTM v3.1.1 Preact binding (`html`, `h`, `render`, `Component`).
+- [src/vendor/htm.mjs](./src/vendor/htm.mjs) - Vendored HTM v3.1.1 tagged-template HTML builder.
+- [src/vendor/preact-hooks.mjs](./src/vendor/preact-hooks.mjs) - Vendored Preact v11.2.0 hooks module.
+- [src/vendor/preact.mjs](./src/vendor/preact.mjs) - Vendored Preact v11.2.0 core virtual DOM library.
+
 ### Source: viewer
 
 - [src/viewer/viewer.css](./src/viewer/viewer.css) - Transcript viewer layout and styles.
-- [src/viewer/viewer.html](./src/viewer/viewer.html) - Viewer markup with search, import, edit mode, actions menu, multi-select, and export controls.
-- [src/viewer/viewer.js](./src/viewer/viewer.js) - Viewer controller for browsing, previewing, editing, importing, selecting, downloading, and deleting transcripts.
+- [src/viewer/viewer.html](./src/viewer/viewer.html) - Viewer page shell mounting the Preact transcript viewer app.
+- [src/viewer/viewer.js](./src/viewer/viewer.js) - Preact + HTM viewer UI and controller for browsing, previewing, editing, importing, selecting, downloading, and deleting transcripts.
 
 ### Scripts: preview
 

@@ -10,7 +10,8 @@ Zero build step, zero npm dependencies, and standard ES modules running on Node 
 - [src/content/meet-session-runner.js](./src/content/meet-session-runner.js) -- call lifecycle state machine, `MutationObserver`, and debounced persistence
 - [src/background/service-worker.js](./src/background/service-worker.js) -- tab tracking, badge updates, and tab-close session finalization
 - [src/shared/](./src/shared) -- pure ES modules ([types.js](./src/shared/types.js), [captions-extractor.js](./src/shared/captions-extractor.js), [meet-state.js](./src/shared/meet-state.js), [yaml.js](./src/shared/yaml.js), [storage.js](./src/shared/storage.js))
-- [src/popup/](./src/popup) and [src/viewer/](./src/viewer) -- extension UI pages
+- [src/popup/](./src/popup) and [src/viewer/](./src/viewer) -- extension UI pages (viewer uses Preact + HTM)
+- [src/vendor/](./src/vendor) -- static vendored ES modules for Preact and HTM (zero build step, zero runtime npm dependencies)
 - [scripts/preview/](./scripts/preview) -- local preview HTTP server with `externally_connectable` extension bridge and synthetic demo fallback
 - [fixtures/](./fixtures) -- captured Meet DOM and console test fixtures
 - [tests/](./tests) -- `node --test` unit suites and lightweight DOM/storage helpers

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>S4: No Matches Empty State</title>
+    <!-- Rule: Save this page as S<n>__<component>__<state>.html. Use lowercase snake_case descriptors and a stable plan-wide ID. -->
+    <!-- Rule: Load shared styles first. Include the same-stem stylesheet only when this state needs its own styles. -->
+    <link rel="stylesheet" href="./shared.css" />
+  </head>
+  <body>
+    <main id="preview" class="sdp-canvas"></main>
+    <!-- Rule: Use Preact + HTM and synthetic data by default. Keep exactly one visible data-state root with the filename's ID. -->
+    <script type="module">
+      import { html, render } from '/__design-vendor/htm-preact.mjs';
+
+      render(html`
+        <section class="sdp-screen" data-state="S4">
+          <p class="sdp-state-label">S4: No Matches Empty State</p>
+          <div class="sdp-shell">
+            <aside class="sdp-sidebar">
+              <div class="sdp-search-box is-active"><span>billing migration</span> <span class="sdp-clear-x">×</span></div>
+              <div class="sdp-scope-hint">No meetings match your search.</div>
+            </aside>
+            <section class="sdp-main">
+              <header class="sdp-header">
+                <div>
+                  <h3 class="sdp-header-title">Search results</h3>
+                  <p class="sdp-header-sub">0 matches for “billing migration”</p>
+                </div>
+              </header>
+              <div class="sdp-results">
+                <div class="sdp-empty"><span>No matches for “billing migration”.</span> <span class="sdp-btn">Clear search</span></div>
+              </div>
+            </section>
+          </div>
+        </section>
+      `, document.getElementById('preview'));
+    </script>
+  </body>
+</html>

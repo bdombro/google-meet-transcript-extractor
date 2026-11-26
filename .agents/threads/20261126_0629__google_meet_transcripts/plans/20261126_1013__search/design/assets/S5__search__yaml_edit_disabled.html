@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>S5: YAML Edit Mode (Search Disabled Until Save or Cancel)</title>
+    <!-- Rule: Save this page as S<n>__<component>__<state>.html. Use lowercase snake_case descriptors and a stable plan-wide ID. -->
+    <!-- Rule: Load shared styles first. Include the same-stem stylesheet only when this state needs its own styles. -->
+    <link rel="stylesheet" href="./shared.css" />
+  </head>
+  <body>
+    <main id="preview" class="sdp-canvas"></main>
+    <!-- Rule: Use Preact + HTM and synthetic data by default. Keep exactly one visible data-state root with the filename's ID. -->
+    <script type="module">
+      import { html, render } from '/__design-vendor/htm-preact.mjs';
+
+      render(html`
+        <section class="sdp-screen" data-state="S5">
+          <p class="sdp-state-label">S5: YAML Edit Mode (Search Disabled Until Save or Cancel)</p>
+          <div class="sdp-shell">
+            <aside class="sdp-sidebar">
+              <div class="sdp-search-box is-disabled"><span>Search disabled while editing</span></div>
+              <div class="sdp-sidebar-item is-scoped">
+                <div class="sdp-sidebar-item-title">Product Team Sync</div>
+                <div class="sdp-sidebar-item-meta">Mar 10, 2026 · Editing</div>
+              </div>
+            </aside>
+            <section class="sdp-main">
+              <header class="sdp-header">
+                <div>
+                  <h3 class="sdp-header-title">Product Team Sync</h3>
+                  <p class="sdp-header-sub">Editing YAML</p>
+                </div>
+                <div class="sdp-btn-row"><span class="sdp-btn">Save</span> <span class="sdp-btn">Cancel</span></div>
+              </header>
+              <div class="sdp-results">
+                <div class="sdp-editor-box">title: Product Team Sync
+exportSchemaVersion: "1"
+transcript:
+  - timestamp: "15:06:00"
+    speaker: Priya Shah</div>
+              </div>
+            </section>
+          </div>
+        </section>
+      `, document.getElementById('preview'));
+    </script>
+  </body>
+</html>

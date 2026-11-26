@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>S1: Active Search with Quoted Phrase &amp; speaker: Filter (All Matching Meetings)</title>
+    <!-- Rule: Save this page as S<n>__<component>__<state>.html. Use lowercase snake_case descriptors and a stable plan-wide ID. -->
+    <!-- Rule: Load shared styles first. Include the same-stem stylesheet only when this state needs its own styles. -->
+    <link rel="stylesheet" href="./shared.css" />
+  </head>
+  <body>
+    <main id="preview" class="sdp-canvas"></main>
+    <!-- Rule: Use Preact + HTM and synthetic data by default. Keep exactly one visible data-state root with the filename's ID. -->
+    <script type="module">
+      import { html, render } from '/__design-vendor/htm-preact.mjs';
+
+      render(html`
+        <section class="sdp-screen" data-state="S1">
+          <p class="sdp-state-label">S1: Active Search with Quoted Phrase & speaker: Filter (All Matching Meetings)</p>
+          <div class="sdp-shell">
+            <aside class="sdp-sidebar">
+              <div class="sdp-search-box is-active"><span>speaker:"Maya Chen" "failure-injection"</span> <span class="sdp-clear-x" title="Clear search">×</span></div>
+              <div class="sdp-scope-hint">1 matching meeting · click to scope</div>
+              <div class="sdp-sidebar-item">
+                <div class="sdp-sidebar-item-title">API Design Review</div>
+                <div class="sdp-sidebar-item-meta">Mar 8, 2026 · 1 match</div>
+              </div>
+            </aside>
+            <section class="sdp-main">
+              <header class="sdp-header">
+                <div>
+                  <h3 class="sdp-header-title">Search results</h3>
+                  <p class="sdp-header-sub">1 match in 1 meeting for speaker:“Maya Chen” “failure-injection”</p>
+                </div>
+              </header>
+              <div class="sdp-results">
+                <article class="sdp-group">
+                  <div class="sdp-group-header">
+                    <div>
+                      <h4 class="sdp-group-title">API Design Review</h4>
+                      <div class="sdp-group-meta">March 8, 2026 · 11:00 AM–11:45 AM</div>
+                    </div>
+                    <span class="sdp-match-count">1 match</span>
+                  </div>
+                  <div class="sdp-hit">
+                    <div class="sdp-hit-head"><span class="sdp-speaker"><span class="sdp-speaker-prefix">> </span><mark class="sdp-mark">Maya Chen</mark></span> <span class="sdp-time">11:18:42</span></div>
+                    <p class="sdp-text">Before enabling retry in production, let’s run a full <mark class="sdp-mark">failure-injection</mark> pass on staging.</p>
+                  </div>
+                </article>
+              </div>
+            </section>
+          </div>
+        </section>
+      `, document.getElementById('preview'));
+    </script>
+  </body>
+</html>

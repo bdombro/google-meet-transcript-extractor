@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>S3: Result Selected (Search Mode Exited, Scrolled to Turn, Marks Preserved)</title>
+    <!-- Rule: Save this page as S<n>__<component>__<state>.html. Use lowercase snake_case descriptors and a stable plan-wide ID. -->
+    <!-- Rule: Load shared styles first. Include the same-stem stylesheet only when this state needs its own styles. -->
+    <link rel="stylesheet" href="./shared.css" />
+  </head>
+  <body>
+    <main id="preview" class="sdp-canvas"></main>
+    <!-- Rule: Use Preact + HTM and synthetic data by default. Keep exactly one visible data-state root with the filename's ID. -->
+    <script type="module">
+      import { html, render } from '/__design-vendor/htm-preact.mjs';
+
+      render(html`
+        <section class="sdp-screen" data-state="S3">
+          <p class="sdp-state-label">S3: Result Selected (Search Mode Exited, Scrolled to Turn, Marks Preserved)</p>
+          <div class="sdp-shell">
+            <aside class="sdp-sidebar">
+              <div class="sdp-search-box"><span>staging retry</span> <span class="sdp-clear-x" title="Clear search and marks">×</span></div>
+              <div class="sdp-sidebar-item is-scoped">
+                <div class="sdp-sidebar-item-title">Product Team Sync</div>
+                <div class="sdp-sidebar-item-meta">Mar 10, 2026 · Selected</div>
+              </div>
+              <div class="sdp-sidebar-item">
+                <div class="sdp-sidebar-item-title">API Design Review</div>
+                <div class="sdp-sidebar-item-meta">Mar 8, 2026</div>
+              </div>
+            </aside>
+            <section class="sdp-main">
+              <header class="sdp-header">
+                <div>
+                  <h3 class="sdp-header-title">Product Team Sync</h3>
+                  <p class="sdp-header-sub">join • 3/10/2026, 3:00:00 PM • 8 captions • ended</p>
+                </div>
+                <span class="sdp-btn">☰</span>
+              </header>
+              <div class="sdp-results">
+                <div class="sdp-group">
+                  <div class="sdp-hit">
+                    <div class="sdp-hit-head"><span class="sdp-speaker"><span class="sdp-speaker-prefix">> </span>Jordan Ellis</span> <span class="sdp-time">15:04:00</span></div>
+                    <p class="sdp-text">Thanks. I reviewed the API changes this morning.</p>
+                  </div>
+                  <div class="sdp-hit sdp-turn-focused">
+                    <div class="sdp-hit-head"><span class="sdp-speaker"><span class="sdp-speaker-prefix">> </span>Priya Shah</span> <span class="sdp-time">15:06:00</span></div>
+                    <p class="sdp-text">That aligns with what I saw in <mark class="sdp-mark">staging</mark>. The <mark class="sdp-mark">retry</mark> behavior is stable now, and the logs have enough context to debug failures.</p>
+                  </div>
+                  <div class="sdp-hit">
+                    <div class="sdp-hit-head"><span class="sdp-speaker"><span class="sdp-speaker-prefix">> </span>Leo Martin</span> <span class="sdp-time">15:08:00</span></div>
+                    <p class="sdp-text">I am still working through the import flow.</p>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+      `, document.getElementById('preview'));
+    </script>
+  </body>
+</html>

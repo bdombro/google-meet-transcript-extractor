@@ -15,6 +15,7 @@ All notable changes to this project are documented here.
 - Aligned sidebar controls and meeting list items to a consistent left inset.
 - Hid the sidebar and detail header in portrait orientation by default with a floating top-right caret tab button to show or hide controls.
 - Moved the top-right meeting action buttons into a hamburger menu (with **Edit YAML**, **Copy YAML**, **Download**, **Download Schema**, and **Delete**).
+- Migrated the transcript viewer UI to zero-build Preact + HTM using static vendored ES modules under `src/vendor/`.
 - Added `npm run preview` local server that auto-connects to the installed extension's `chrome.storage.local` via `externally_connectable` (`http://127.0.0.1/*`, `http://localhost/*`), streams live changes, live-reloads on viewer file changes, and falls back to synthetic demo data.
 - Added [CONTRIBUTING.md](./CONTRIBUTING.md) and an ISC [LICENSE](./LICENSE).
 

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>S2: Multi-Select Sidebar Scoping + Cross-Field &amp; Metadata Matching</title>
+    <!-- Rule: Save this page as S<n>__<component>__<state>.html. Use lowercase snake_case descriptors and a stable plan-wide ID. -->
+    <!-- Rule: Load shared styles first. Include the same-stem stylesheet only when this state needs its own styles. -->
+    <link rel="stylesheet" href="./shared.css" />
+  </head>
+  <body>
+    <main id="preview" class="sdp-canvas"></main>
+    <!-- Rule: Use Preact + HTM and synthetic data by default. Keep exactly one visible data-state root with the filename's ID. -->
+    <script type="module">
+      import { html, render } from '/__design-vendor/htm-preact.mjs';
+
+      render(html`
+        <section class="sdp-screen" data-state="S2">
+          <p class="sdp-state-label">S2: Multi-Select Sidebar Scoping + Cross-Field & Metadata Matching</p>
+          <div class="sdp-shell">
+            <aside class="sdp-sidebar">
+              <div class="sdp-search-box is-active"><span>api retry</span> <span class="sdp-clear-x">×</span></div>
+              <div class="sdp-scope-hint">2 of 3 matching meetings scoped</div>
+              <div class="sdp-sidebar-item is-scoped">
+                <div class="sdp-sidebar-item-title"><mark class="sdp-mark">API</mark> Design Review</div>
+                <div class="sdp-sidebar-item-meta">Mar 8, 2026 · 1 match · Scoped</div>
+              </div>
+              <div class="sdp-sidebar-item is-scoped">
+                <div class="sdp-sidebar-item-title"><mark class="sdp-mark">API</mark> <mark class="sdp-mark">Retry</mark> Spec</div>
+                <div class="sdp-sidebar-item-meta">Mar 6, 2026 · Metadata match · Scoped</div>
+              </div>
+              <div class="sdp-sidebar-item">
+                <div class="sdp-sidebar-item-title">Product Team Sync</div>
+                <div class="sdp-sidebar-item-meta">Mar 10, 2026 · 1 match</div>
+              </div>
+            </aside>
+            <section class="sdp-main">
+              <header class="sdp-header">
+                <div>
+                  <h3 class="sdp-header-title">Search results</h3>
+                  <p class="sdp-header-sub">Showing 2 scoped meetings (unselected meetings hidden)</p>
+                </div>
+                <span class="sdp-btn">Show all matching (3)</span>
+              </header>
+              <div class="sdp-results">
+                <article class="sdp-group">
+                  <div class="sdp-group-header">
+                    <div>
+                      <h4 class="sdp-group-title"><mark class="sdp-mark">API</mark> Design Review</h4>
+                      <div class="sdp-group-meta">March 8, 2026 · cross-field match (title + turn)</div>
+                    </div>
+                    <span class="sdp-match-count">1 match</span>
+                  </div>
+                  <div class="sdp-hit">
+                    <div class="sdp-hit-head"><span class="sdp-speaker"><span class="sdp-speaker-prefix">> </span>Maya Chen</span> <span class="sdp-time">11:18:42</span></div>
+                    <p class="sdp-text">Before enabling <mark class="sdp-mark">retry</mark> in production, let’s run a full failure-injection pass on staging.</p>
+                  </div>
+                </article>
+                <article class="sdp-group">
+                  <div class="sdp-group-header is-only">
+                    <div>
+                      <h4 class="sdp-group-title"><mark class="sdp-mark">API</mark> <mark class="sdp-mark">Retry</mark> Spec</h4>
+                      <div class="sdp-group-meta">March 6, 2026 · matched in meeting metadata</div>
+                    </div>
+                    <span class="sdp-match-count">Metadata match</span>
+                  </div>
+                </article>
+              </div>
+            </section>
+          </div>
+        </section>
+      `, document.getElementById('preview'));
+    </script>
+  </body>
+</html>
