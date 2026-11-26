@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>F3 safe Preact highlight evidence</title>
+    <style>
+      [data-theme="light"] { color: #1f2328; background: #fff; }
+      [data-theme="light"] mark { background: #fff3b0; color: #1f2328; }
+      [data-theme="dark"] { color: #eef1f6; background: #181a1f; }
+      [data-theme="dark"] mark { background: rgb(250 204 21 / 0.24); color: #fef08a; }
+    </style>
+  </head>
+  <body>
+    <main id="app"></main>
+    <pre id="result">running</pre>
+    <script type="module">
+      import { html, render } from '../../../../../../../../../src/vendor/htm-preact.mjs';
+      import { highlightRanges } from './highlight-ranges.mjs';
+
+      const fixtures = [
+        {
+          title: '<img src=x onerror="window.feasibilityPwned=1"> Maya <script>window.feasibilityPwned=2\u003c/script>',
+          speaker: 'Maya Chen',
+          text: 'Retry <svg onload="window.feasibilityPwned=3">literal</svg> with café.',
+          terms: ['maya', 'script', 'retry', 'café'],
+        },
+      ];
+
+      function highlighted(value, terms) {
+        return highlightRanges(value, terms).map((part, index) =>
+          part.type === 'mark'
+            ? html`<mark data-highlight=${index}>${part.value}</mark>`
+            : part.value,
+        );
+      }
+
+      function App() {
+        return html`
+          <section id="safe-output">
+            ${['light', 'dark'].map((theme) => html`
+              <div data-theme=${theme}>
+                ${fixtures.map((fixture) => html`
+                  <article>
+                    <h2>${highlighted(fixture.title, fixture.terms)}</h2>
+                    <strong>${highlighted(fixture.speaker, fixture.terms)}</strong>
+                    <p>${highlighted(fixture.text, fixture.terms)}</p>
+                  </article>
+                `)}
+              </div>
+            `)}
+          </section>
+        `;
+      }
+
+      render(html`<${App} />`, document.getElementById('app'));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+
+      const output = document.getElementById('safe-output');
+      const expectedText = [
+        fixtures[0].title,
+        fixtures[0].speaker,
+        fixtures[0].text,
+      ].join('').repeat(2);
+      window.feasibilityPwned ??= 0;
+      window.__f3Result = {
+        textPreserved: output.textContent === expectedText,
+        noUnsafeElements: output.querySelectorAll('img, script, svg').length === 0,
+        noHandlerExecution: window.feasibilityPwned === 0,
+        markCount: output.querySelectorAll('mark').length,
+        themes: output.querySelectorAll('[data-theme]').length,
+      };
+      window.__f3Result.ok =
+        window.__f3Result.textPreserved &&
+        window.__f3Result.noUnsafeElements &&
+        window.__f3Result.noHandlerExecution &&
+        window.__f3Result.markCount >= 12 &&
+        window.__f3Result.themes === 2;
+      document.getElementById('result').textContent = JSON.stringify(window.__f3Result);
+    </script>
+  </body>
+</html>

@@ -1,6 +1,3 @@
-# Local ID reservations from before Git initialization
-/.ids/
-
 # Live swarm logs and SQLite sidecars
 /*/plans/*/bus.db
 /*/plans/*/bus.db-*

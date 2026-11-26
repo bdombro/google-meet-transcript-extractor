@@ -1,0 +1,344 @@
+schema: architecture-requirements/v1
+requirements:
+  D1/R1:
+    statement: "Non-whitespace search input activates search mode."
+    topics:
+      - path: topics/search__state.md#A2
+        satisfies: "Search mode derives from non-empty trimmed query state."
+    unsatisfied: null
+  D1/R2:
+    statement: "Focusing or editing a populated search re-enters search mode."
+    topics:
+      - path: topics/search__state.md#A2
+        satisfies: "A populated query always re-enters search mode on input interaction."
+    unsatisfied: null
+  D1/R3:
+    statement: "Slash or Cmd/Ctrl+K focuses and selects the search input outside editable fields."
+    topics:
+      - path: topics/search__accessibility.md#A4
+        satisfies: "One guarded document keyboard handler owns search shortcuts."
+    unsatisfied: null
+  D1/R4:
+    statement: "Search mode hides the transcript reading pane."
+    topics:
+      - path: topics/search__state.md#A1
+        satisfies: "Transient search mode selects the active main-view component."
+    unsatisfied: null
+  D1/R5:
+    statement: "Search results replace the transcript as the scrollable main area."
+    topics:
+      - path: topics/search__rendering.md#A1
+        satisfies: "One results component replaces the transcript component in search mode."
+      - path: topics/search__scrolling.md#A1
+        satisfies: "Search results use an independent scroll container."
+    unsatisfied: null
+  D1/R6:
+    statement: "The detail header displays search summary counts."
+    topics:
+      - path: topics/search__rendering.md#A1
+        satisfies: "The search view derives header summary text from result models."
+    unsatisfied: null
+  D1/R8:
+    statement: "Clearing search resets meeting scope."
+    topics:
+      - path: topics/search__state.md#A2
+        satisfies: "Clear-query transition resets scope and search-specific selection."
+    unsatisfied: null
+  D1/R9:
+    statement: "Clearing search exits search mode and restores transcript reading."
+    topics:
+      - path: topics/search__state.md#A2
+        satisfies: "Empty query exits search mode and restores transcript mode."
+    unsatisfied: null
+  D1/R10:
+    statement: "Clearing search removes highlights and jump emphasis."
+    topics:
+      - path: topics/search__state.md#A2
+        satisfies: "Clear-query transition removes selected-result and highlight-derived state."
+    unsatisfied: null
+  D1/R11:
+    statement: "Search is case-insensitive and ANDs whitespace-separated tokens."
+    topics:
+      - path: topics/search__query.md#A1
+        satisfies: "The parser emits terms consumed by a case-insensitive AND matcher."
+      - path: topics/search__query.md#A3
+        satisfies: "Every parsed non-speaker term must match."
+    unsatisfied: null
+  D1/R12:
+    statement: "Quoted phrases match exact contiguous text."
+    topics:
+      - path: topics/search__query.md#A1
+        satisfies: "Quoted input becomes one exact phrase term."
+      - path: topics/search__query.md#A3
+        satisfies: "Phrase terms match contiguous case-insensitive text."
+    unsatisfied: null
+  D1/R13:
+    statement: "speaker terms restrict speaker names and support quoted names."
+    topics:
+      - path: topics/search__query.md#A1
+        satisfies: "Parser creates plain or quoted speaker terms."
+      - path: topics/search__query.md#A3
+        satisfies: "Speaker terms inspect only display-speaker names."
+    unsatisfied: null
+  D1/R14:
+    statement: "Every speaker term must match the turn speaker."
+    topics:
+      - path: topics/search__query.md#A3
+        satisfies: "All speaker terms are conjunctively checked against the turn speaker."
+    unsatisfied: null
+  D1/R15:
+    statement: "Remaining terms may match turn or metadata, while a turn result has at least one direct turn-field match."
+    topics:
+      - path: topics/search__query.md#A3
+        satisfies: "Defines cross-field matching and the direct turn-field gate."
+    unsatisfied: null
+  D1/R16:
+    statement: "All-metadata matches render as one metadata-only meeting result."
+    topics:
+      - path: topics/search__query.md#A4
+        satisfies: "Emits one metadata-only group with zero synthetic turns."
+      - path: topics/search__rendering.md#A6
+        satisfies: "Renders the metadata-only result explicitly."
+    unsatisfied: null
+  D1/R17:
+    statement: "Turn boundaries and timestamps follow the merge setting."
+    topics:
+      - path: topics/search__query.md#A2
+        satisfies: "Display turns are normalized from current merge state before matching."
+    unsatisfied: null
+  D1/R51:
+    statement: "Incomplete query syntax remains forgiving."
+    topics:
+      - path: topics/search__query.md#A1
+        satisfies: "Unclosed quotes consume remaining input and empty speaker terms are ignored."
+    unsatisfied: null
+  D1/R18:
+    statement: "Meetings with zero matches are hidden during search."
+    topics:
+      - path: topics/search__state.md#A1
+        satisfies: "Visible meeting data derives from the accepted result model."
+      - path: topics/search__query.md#A5
+        satisfies: "Only accepted matching groups reach the view projection."
+    unsatisfied: null
+  D1/R19:
+    statement: "Visible sidebar meetings show match count or metadata-match status."
+    topics:
+      - path: topics/search__query.md#A5
+        satisfies: "Result groups retain match counts and metadata-only status."
+      - path: topics/search__rendering.md#A1
+        satisfies: "Sidebar rendering consumes group counts."
+    unsatisfied: null
+  D1/R20:
+    statement: "Meeting-row clicks toggle search scope."
+    topics:
+      - path: topics/search__state.md#A3
+        satisfies: "Scope is a separate transient set toggled by meeting-row actions."
+    unsatisfied: null
+  D1/R21:
+    statement: "Multiple meetings can be scoped simultaneously."
+    topics:
+      - path: topics/search__state.md#A3
+        satisfies: "Scope is represented as a set rather than one selected meeting."
+    unsatisfied: null
+  D1/R22:
+    statement: "A non-empty scope filters the result feed."
+    topics:
+      - path: topics/search__state.md#A3
+        satisfies: "Scope state projects result groups independently from matching."
+      - path: topics/search__query.md#A5
+        satisfies: "Scope projection occurs after accepted match grouping."
+    unsatisfied: null
+  D1/R23:
+    statement: "Deselecting the last scope or showing all restores all matches."
+    topics:
+      - path: topics/search__state.md#A4
+        satisfies: "Empty scope is defined as all matching meetings."
+    unsatisfied: null
+  D1/R24:
+    statement: "Row checkboxes remain batch-only and independent from scope."
+    topics:
+      - path: topics/search__state.md#A3
+        satisfies: "Batch-checked IDs and scoped IDs are independent state sets."
+    unsatisfied: null
+  D1/R49:
+    statement: "Scope survives query changes only for meetings that still match."
+    topics:
+      - path: topics/search__state.md#A4
+        satisfies: "Query changes prune stale scope IDs and reset empty scope."
+    unsatisfied: null
+  D1/R52:
+    statement: "Hidden checked meetings remain checked but batch actions include only visible matches."
+    topics:
+      - path: topics/search__state.md#A3
+        satisfies: "Actions intersect persistent checked IDs with currently visible meeting IDs."
+      - path: topics/search__state.md#A7
+        satisfies: "Storage refresh retains checked IDs for still-existing hidden meetings."
+    unsatisfied: null
+  D1/R25:
+    statement: "Results group by meeting, sort newest-first, and honor scope."
+    topics:
+      - path: topics/search__query.md#A5
+        satisfies: "The result model groups by meeting, sorts by startedAt, and applies scope."
+    unsatisfied: null
+  D1/R27:
+    statement: "Meeting groups show title, date/time, and match count."
+    topics:
+      - path: topics/search__rendering.md#A1
+        satisfies: "Group components render meeting metadata and result count."
+    unsatisfied: null
+  D1/R28:
+    statement: "Meeting headers open the meeting at normal position while preserving query highlights."
+    topics:
+      - path: topics/search__state.md#A5
+        satisfies: "Header selection exits search and retains query state without a jump target."
+      - path: topics/search__scrolling.md#A1
+        satisfies: "Transcript normal-position open remains distinct from search-result jumps."
+      - path: topics/search__rendering.md#A4
+        satisfies: "Meeting headers are native action controls."
+    unsatisfied: null
+  D1/R29:
+    statement: "Matching turns show speaker prefix, timestamp, and text."
+    topics:
+      - path: topics/search__rendering.md#A1
+        satisfies: "Keyed turn results own the required visible fields."
+    unsatisfied: null
+  D1/R30:
+    statement: "Matches highlight in light and dark themes."
+    topics:
+      - path: topics/search__rendering.md#A2
+        satisfies: "Highlight ranges become mark nodes styled by existing theme tokens."
+    unsatisfied: null
+  D1/R31:
+    statement: "Caption and metadata strings remain safe plain text."
+    topics:
+      - path: topics/search__rendering.md#A2
+        satisfies: "Renderer creates text nodes and mark nodes without raw HTML."
+    unsatisfied: null
+  D1/R33:
+    statement: "Selecting a matching turn exits search mode."
+    topics:
+      - path: topics/search__state.md#A5
+        satisfies: "Result selection exits search mode and records a transcript target."
+      - path: topics/search__rendering.md#A4
+        satisfies: "Turn results invoke the selection transition."
+    unsatisfied: null
+  D1/R34:
+    statement: "Selecting a result selects its meeting."
+    topics:
+      - path: topics/search__state.md#A5
+        satisfies: "Selected meeting becomes the result's owner before rendering the transcript."
+    unsatisfied: null
+  D1/R35:
+    statement: "Result selection scrolls to the exact displayed turn."
+    topics:
+      - path: topics/search__scrolling.md#A3
+        satisfies: "A one-shot turn ID overrides bottom-follow and scrolls into view."
+    unsatisfied: null
+  D1/R36:
+    statement: "Jumped-to turns are emphasized and retain highlights."
+    topics:
+      - path: topics/search__scrolling.md#A3
+        satisfies: "The jump target owns temporary focus emphasis."
+      - path: topics/search__rendering.md#A2
+        satisfies: "The transcript reuses safe highlighted text rendering."
+    unsatisfied: null
+  D1/R37:
+    statement: "Result selection retains query text."
+    topics:
+      - path: topics/search__state.md#A5
+        satisfies: "Selection changes mode and target without clearing query."
+    unsatisfied: null
+  D1/R39:
+    statement: "No-match state shows query-aware feed and sidebar messages."
+    topics:
+      - path: topics/search__rendering.md#A5
+        satisfies: "Empty matching results produce explicit feed and sidebar states."
+    unsatisfied: null
+  D1/R40:
+    statement: "No saved meetings shows a no-transcript search state."
+    topics:
+      - path: topics/search__rendering.md#A5
+        satisfies: "Empty source data uses a distinct no-transcript result state."
+    unsatisfied: null
+  D1/R41:
+    statement: "Merge toggle recomputes grouping, highlights, and counts."
+    topics:
+      - path: topics/search__query.md#A2
+        satisfies: "Changing merge rebuilds display turns before matching."
+      - path: topics/search__query.md#A5
+        satisfies: "Counts and groups are derived from rebuilt display turns."
+      - path: topics/search__scrolling.md#A3
+        satisfies: "Jump targets resolve from current merge-derived turn IDs."
+    unsatisfied: null
+  D1/R42:
+    statement: "Live caption and storage updates refresh results without resetting scroll."
+    topics:
+      - path: topics/software.md#A3
+        satisfies: "Storage and settings remain authoritative derived-state inputs."
+      - path: topics/search__state.md#A7
+        satisfies: "Refresh recomputes the current view in place."
+      - path: topics/search__scrolling.md#A2
+        satisfies: "Visible anchors restore search-feed position after live commits."
+    unsatisfied: null
+  D1/R50:
+    statement: "Live updates retain a visible anchor or pixel position and query changes reset to top."
+    topics:
+      - path: topics/search__scrolling.md#A2
+        satisfies: "Defines anchor restoration and fallback pixel behavior."
+      - path: topics/search__scrolling.md#A1
+        satisfies: "Separates query resets from live-update preservation."
+    unsatisfied: null
+  D1/R43:
+    statement: "YAML edit mode disables search input and clearing."
+    topics:
+      - path: topics/search__state.md#A6
+        satisfies: "Edit mode guards all search mutation paths."
+      - path: topics/search__accessibility.md#A5
+        satisfies: "Keyboard and pointer actions are disabled during editing."
+    unsatisfied: null
+  D1/R44:
+    statement: "Batch actions operate on visible matching meetings."
+    topics:
+      - path: topics/search__state.md#A3
+        satisfies: "Actions use checked IDs intersected with visible meeting IDs."
+    unsatisfied: null
+  D1/R45:
+    statement: "Portrait controls expand for search and collapse over full-height results."
+    topics:
+      - path: topics/search__responsive.md#A1
+        satisfies: "The existing portrait toggle controls layout without changing search state."
+      - path: topics/search__responsive.md#A2
+        satisfies: "Portrait visibility does not mutate query or selection."
+    unsatisfied: null
+  D1/R46:
+    statement: "Result counts are announced politely without stealing focus."
+    topics:
+      - path: topics/search__accessibility.md#A3
+        satisfies: "A polite result summary announces counts without focus movement."
+    unsatisfied: null
+  D1/R47:
+    statement: "Scope, header, result, and clear controls are keyboard-operable with aria state."
+    topics:
+      - path: topics/search__accessibility.md#A1
+        satisfies: "All interactive surfaces are native controls."
+      - path: topics/search__accessibility.md#A2
+        satisfies: "Scope state exposes aria-pressed and native activation."
+    unsatisfied: null
+  D1/R48:
+    statement: "Escape clears a non-empty search outside YAML edit mode."
+    topics:
+      - path: topics/search__accessibility.md#A4
+        satisfies: "The guarded document handler owns Escape behavior."
+      - path: topics/search__state.md#A6
+        satisfies: "Edit mode blocks search clearing."
+    unsatisfied: null
+  D1/R53:
+    statement: "Away from transcript bottom, clicking the floating down button restores bottom-follow and hides it."
+    topics:
+      - path: topics/search__scrolling.md#A4
+        satisfies: "Defines the 24px follow boundary."
+      - path: topics/search__scrolling.md#A5
+        satisfies: "Defines button visibility, click-to-latest, and hiding."
+      - path: topics/search__accessibility.md#A1
+        satisfies: "The control is a labeled native button."
+    unsatisfied: null

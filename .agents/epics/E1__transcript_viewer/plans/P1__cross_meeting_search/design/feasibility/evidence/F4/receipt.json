@@ -1,0 +1,12 @@
+{
+  "study": "F4",
+  "status": "bounded experiment",
+  "node": "v26.13.1",
+  "command": "node --test evidence/F1/search-query-engine.test.mjs",
+  "decision": "A normal turn result requires at least one direct turn-field match; R16 owns metadata-only meetings.",
+  "result": {
+    "tests": 8,
+    "passed": 8,
+    "failed": 0
+  }
+}

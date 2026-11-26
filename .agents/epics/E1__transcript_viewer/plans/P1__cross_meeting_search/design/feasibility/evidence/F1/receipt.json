@@ -1,0 +1,14 @@
+{
+  "study": "F1",
+  "status": "bounded experiment",
+  "node": "v26.13.1",
+  "command": "node --test evidence/F1/search-query-engine.test.mjs",
+  "result": {
+    "tests": 8,
+    "passed": 8,
+    "failed": 0
+  },
+  "sourceSha256": "d164ace2eb6b516bec50de03d5f6baa3486bf85e840afcba628d28cc99008e46",
+  "testSha256": "ff0c564a927212a7eea12e8c75aeb98bfeb7de495175071bfea1d5b688dd019d",
+  "finding": "F4 resolved the R15/R16 conflict: turn results require one direct turn-field match, while metadata-only meetings use R16."
+}

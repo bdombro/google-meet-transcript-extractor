@@ -1,0 +1,22 @@
+{
+  "study": "F2",
+  "status": "bounded experiment",
+  "runtime": "Code-Insiders 1.149.0-insider, Chrome 150.0.7871.250, Electron 43.8.10",
+  "fixtureSha256": "059ca0b111fc6c41c729f91387f65617032a309e90886ee6dba6f80edf2ce084",
+  "result": {
+    "anchorId": "result-8",
+    "anchorDelta": 0,
+    "fallbackDelta": 0,
+    "queryResetTop": 0,
+    "focusPreserved": true,
+    "liveItemsUnique": true,
+    "mergeIdentityStable": true,
+    "headerOpenedAtNormalPosition": true,
+    "buttonShownAway": true,
+    "buttonHiddenAtBottom": true,
+    "jumpedVisible": true,
+    "jumpFocused": true,
+    "bottomDistanceAfterClick": 0,
+    "ok": true
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "study": "F3",
+  "status": "bounded experiment",
+  "node": "v26.13.1",
+  "runtime": "Code-Insiders 1.149.0-insider, Chrome 150.0.7871.250, Electron 43.8.10",
+  "unitResult": {
+    "tests": 4,
+    "passed": 4,
+    "failed": 0
+  },
+  "browserResult": {
+    "textPreserved": true,
+    "noUnsafeElements": true,
+    "noHandlerExecution": true,
+    "markCount": 12,
+    "themes": 2,
+    "ok": true
+  },
+  "sourceSha256": "6466207d3a09d2d0895b736c8a1584a407a8dc074199c9bbbccc68c01fa18a63",
+  "testSha256": "4689a2b95373a8ce53ba627cab6cccccfc9ce1c59aece56fccfaf03483a26774",
+  "browserSha256": "d048017882b911bc5b5a28c8090408bd91179eb020a9edc6bb918fb232811eff"
+}

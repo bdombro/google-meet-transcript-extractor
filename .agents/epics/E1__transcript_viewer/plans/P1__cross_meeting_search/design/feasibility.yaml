@@ -1,0 +1,285 @@
+schema: design-feasibility/v1
+requirements:
+  D1/R1:
+    statement: "Typing any non-whitespace character into the search box immediately activates search mode."
+    studies: []
+    no_study_rationale: "Deterministic client UI state transition; verify with viewer interaction tests."
+    unsatisfied: null
+  D1/R2:
+    statement: "Focusing or editing the search box while it contains a query re-enters search mode."
+    studies: []
+    no_study_rationale: "Existing input events and viewer state can implement this deterministically; verify with interaction tests."
+    unsatisfied: null
+  D1/R3:
+    statement: "Pressing slash or Cmd/Ctrl+K outside an editable field focuses and selects the search query."
+    studies: []
+    no_study_rationale: "Standard document keyboard handling already supported by the viewer runtime; verify with interaction tests."
+    unsatisfied: null
+  D1/R4:
+    statement: "Search mode hides the transcript reading pane."
+    studies: []
+    no_study_rationale: "Deterministic conditional rendering; verify with viewer DOM tests."
+    unsatisfied: null
+  D1/R5:
+    statement: "Search mode replaces the transcript reading pane with a scrollable results feed."
+    studies: []
+    no_study_rationale: "Deterministic conditional rendering in the existing component model; verify with DOM tests."
+    unsatisfied: null
+  D1/R6:
+    statement: "The detail header displays search summary and match or meeting counts."
+    studies: []
+    no_study_rationale: "Derived display state with no unknown platform capability; verify with DOM tests."
+    unsatisfied: null
+  D1/R8:
+    statement: "Clearing search resets sidebar meeting scope."
+    studies: []
+    no_study_rationale: "Deterministic viewer state reset; verify with interaction tests."
+    unsatisfied: null
+  D1/R9:
+    statement: "Clearing search exits search mode and restores the transcript pane."
+    studies: []
+    no_study_rationale: "Deterministic conditional-rendering transition; verify with interaction tests."
+    unsatisfied: null
+  D1/R10:
+    statement: "Clearing search removes term highlights and jump-focus emphasis."
+    studies: []
+    no_study_rationale: "Derived render-state cleanup; verify with DOM tests."
+    unsatisfied: null
+  D1/R11:
+    statement: "Search is case-insensitive and combines tokens with AND semantics."
+    studies:
+      - path: feasibility/F1__search_query_engine.md
+        satisfies: "Proves the token parser and matcher implement case-insensitive AND semantics."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R12:
+    statement: "Quoted phrases match exact contiguous text."
+    studies:
+      - path: feasibility/F1__search_query_engine.md
+        satisfies: "Exercises exact phrase boundaries and incomplete phrases in the matcher fixture."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R13:
+    statement: "speaker terms restrict matches to the named speaker."
+    studies:
+      - path: feasibility/F1__search_query_engine.md
+        satisfies: "Proves plain and quoted speaker names match only speaker fields."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R14:
+    statement: "Every speaker filter matches the turn speaker name."
+    studies:
+      - path: feasibility/F1__search_query_engine.md
+        satisfies: "Covers multiple speaker filters and turn-speaker restrictions."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R15:
+    statement: "Every remaining term matches the turn or parent metadata, and normal turn results directly match at least one term in speaker or text."
+    studies:
+      - path: feasibility/F1__search_query_engine.md
+        satisfies: "Proves cross-field AND matching across turn and meeting data."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R16:
+    statement: "When terms are satisfied only by metadata and no turn directly matches, the meeting appears once as a metadata match."
+    studies:
+      - path: feasibility/F4__metadata_only_precedence.md
+        satisfies: "Tests whether metadata-only classification can coexist with R15."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R17:
+    statement: "Turn boundaries and timestamps follow the merge-speaker setting."
+    studies:
+      - path: feasibility/F1__search_query_engine.md
+        satisfies: "Runs the same corpus with merge enabled and disabled."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R51:
+    statement: "Incomplete query syntax remains forgiving while typing."
+    studies:
+      - path: feasibility/F1__search_query_engine.md
+        satisfies: "Exercises unmatched quotes and empty speaker filters as live input."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R18:
+    statement: "Search mode hides meetings with zero matches."
+    studies: []
+    no_study_rationale: "Derived filtering from the proven match set; verify with sidebar DOM tests."
+    unsatisfied: null
+  D1/R19:
+    statement: "Visible meetings display their match count or metadata-match label."
+    studies: []
+    no_study_rationale: "Derived display state from accepted result counts; verify with DOM tests."
+    unsatisfied: null
+  D1/R20:
+    statement: "Clicking a meeting row in search mode toggles search scope."
+    studies: []
+    no_study_rationale: "Deterministic selection state using existing row events; verify with interaction tests."
+    unsatisfied: null
+  D1/R21:
+    statement: "Multiple meetings can be selected as scope."
+    studies: []
+    no_study_rationale: "Set-valued client state with no unknown platform capability; verify with interaction tests."
+    unsatisfied: null
+  D1/R22:
+    statement: "A non-empty scope hides unselected meeting results."
+    studies: []
+    no_study_rationale: "Derived filtering from client scope state; verify with result-feed tests."
+    unsatisfied: null
+  D1/R23:
+    statement: "Deselecting the last scoped meeting or choosing show all returns to all matching meetings."
+    studies: []
+    no_study_rationale: "Deterministic scope reset; verify with interaction tests."
+    unsatisfied: null
+  D1/R24:
+    statement: "Row checkboxes remain independent from search scope and serve batch download and delete."
+    studies: []
+    no_study_rationale: "Existing checkbox behavior plus separate state; verify with batch-action regression tests."
+    unsatisfied: null
+  D1/R49:
+    statement: "Query changes retain still-matching scope selections and reset to all matches when none remain."
+    studies: []
+    no_study_rationale: "Deterministic scope reconciliation from the proven match set; verify with state tests."
+    unsatisfied: null
+  D1/R52:
+    statement: "Hidden checked meetings remain checked but cannot be included in visible batch actions."
+    studies: []
+    no_study_rationale: "Derived visible selection boundary for existing batch actions; verify with negative action tests."
+    unsatisfied: null
+  D1/R25:
+    statement: "Results are grouped by meeting, newest-first, and filtered by active scope."
+    studies:
+      - path: feasibility/F1__search_query_engine.md
+        satisfies: "Validates stable result membership before grouping and scope projection."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R27:
+    statement: "Each group card shows meeting title, date/time summary, and match count or metadata label."
+    studies: []
+    no_study_rationale: "Deterministic presentation of accepted result data; verify with DOM snapshots."
+    unsatisfied: null
+  D1/R28:
+    statement: "Meeting group headers exit search mode and open the meeting at its normal reading position while retaining query highlights."
+    studies:
+      - path: feasibility/F2__live_results_scroll_anchor.md
+        satisfies: "Proves search exit, retained query, and normal transcript position under real viewer scrolling."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R29:
+    statement: "Matching turns display speaker prefix, timestamp, and text."
+    studies: []
+    no_study_rationale: "Direct text presentation of accepted result turns; verify with DOM tests."
+    unsatisfied: null
+  D1/R30:
+    statement: "Matched terms are highlighted cleanly in both themes."
+    studies:
+      - path: feasibility/F3__safe_highlight_rendering.md
+        satisfies: "Proves themed segmented rendering for matched ranges."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R31:
+    statement: "Caption and metadata strings render as safe plain text with inline marks."
+    studies:
+      - path: feasibility/F3__safe_highlight_rendering.md
+        satisfies: "Uses hostile text fixtures to prove no raw HTML interpretation."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R33:
+    statement: "Selecting a matching turn exits search mode and shows the transcript pane."
+    studies: []
+    no_study_rationale: "Deterministic mode transition; verify with interaction tests."
+    unsatisfied: null
+  D1/R34:
+    statement: "Selecting a matching turn selects its containing meeting."
+    studies: []
+    no_study_rationale: "Existing meeting-selection path with a known result owner; verify with interaction tests."
+    unsatisfied: null
+  D1/R35:
+    statement: "Selecting a matching turn scrolls directly to that displayed turn."
+    studies:
+      - path: feasibility/F2__live_results_scroll_anchor.md
+        satisfies: "Proves exact jump positioning despite default bottom-follow behavior."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R36:
+    statement: "The jumped-to turn is emphasized and matching text remains highlighted."
+    studies:
+      - path: feasibility/F2__live_results_scroll_anchor.md
+        satisfies: "Proves emphasis and retained jump state survive the Preact transition."
+      - path: feasibility/F3__safe_highlight_rendering.md
+        satisfies: "Proves retained marks use the safe segmented renderer."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R37:
+    statement: "Result selection keeps the query text in the search box."
+    studies: []
+    no_study_rationale: "Input state persistence with an existing controlled field; verify with interaction tests."
+    unsatisfied: null
+  D1/R39:
+    statement: "No-match search shows the query in a feed empty state and a sidebar empty state."
+    studies: []
+    no_study_rationale: "Deterministic empty rendering from an empty match set; verify with DOM tests."
+    unsatisfied: null
+  D1/R40:
+    statement: "No saved meetings shows a no-transcripts search state."
+    studies: []
+    no_study_rationale: "Deterministic empty-data rendering already supported by the viewer; verify with DOM tests."
+    unsatisfied: null
+  D1/R41:
+    statement: "Toggling merge recomputes groupings, highlights, and counts."
+    studies:
+      - path: feasibility/F2__live_results_scroll_anchor.md
+        satisfies: "Proves recomputed identities and scroll behavior during a live merge toggle."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R42:
+    statement: "Live caption and storage updates refresh results and counts without resetting scroll."
+    studies:
+      - path: feasibility/F2__live_results_scroll_anchor.md
+        satisfies: "Exercises caption insertion, import, and deletion during live results."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R50:
+    statement: "Live updates retain a visible-result anchor or prior pixel position and query changes reset to top."
+    studies:
+      - path: feasibility/F2__live_results_scroll_anchor.md
+        satisfies: "Directly measures first-visible anchoring, fallback position, and query reset."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R53:
+    statement: "Away from transcript bottom, a floating native down-chevron button scrolls to the latest turn, restores bottom-follow, and hides."
+    studies:
+      - path: feasibility/F2__live_results_scroll_anchor.md
+        satisfies: "Directly tests transcript proximity, click-to-latest, bottom-follow restoration, and button hiding."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R43:
+    statement: "YAML edit mode disables search input and clearing."
+    studies: []
+    no_study_rationale: "Existing edit mode already owns disabled controls; verify with interaction tests."
+    unsatisfied: null
+  D1/R44:
+    statement: "Batch selection actions continue on visible matching meetings."
+    studies: []
+    no_study_rationale: "Existing batch actions can use the visible meeting IDs; verify with action regression tests."
+    unsatisfied: null
+  D1/R45:
+    statement: "Portrait controls can expand for search and collapse over full-height results."
+    studies: []
+    no_study_rationale: "Existing portrait control mechanism and CSS layout; verify with browser interaction tests and previews."
+    unsatisfied: null
+  D1/R46:
+    statement: "Search results politely announce updated counts without stealing focus."
+    studies: []
+    no_study_rationale: "Standard live-region and focus behavior; verify with accessibility-focused DOM tests."
+    unsatisfied: null
+  D1/R47:
+    statement: "Scope, result, and clear controls are keyboard operable and expose aria-pressed where applicable."
+    studies: []
+    no_study_rationale: "Standard semantic controls and keyboard activation; verify with accessibility interaction tests."
+    unsatisfied: null
+  D1/R48:
+    statement: "Escape clears a non-empty search outside YAML edit mode and removes highlights."
+    studies: []
+    no_study_rationale: "Deterministic document keyboard handling and state reset; verify with interaction tests."
+    unsatisfied: null

@@ -290,6 +290,31 @@ body {
   box-shadow: inset 3px 0 0 var(--sdp-primary);
 }
 
+.sdp-transcript-viewport {
+  position: relative;
+  max-height: 270px;
+  overflow: hidden;
+}
+
+.sdp-scroll-to-latest {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--sdp-border);
+  border-radius: 999px;
+  color: var(--sdp-text);
+  background: var(--sdp-surface);
+  box-shadow: 0 3px 12px rgb(0 0 0 / 0.18);
+  font: inherit;
+  font-size: 18px;
+  cursor: pointer;
+}
+
 .sdp-empty {
   background: var(--sdp-surface);
   border: 1px dashed var(--sdp-border);

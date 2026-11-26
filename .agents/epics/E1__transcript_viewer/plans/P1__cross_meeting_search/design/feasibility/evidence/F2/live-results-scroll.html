@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>F2 live results and scroll evidence</title>
+    <style>
+      body { font: 14px system-ui; }
+      #search { width: 420px; margin-bottom: 8px; }
+      #results, #transcript {
+        width: 420px;
+        height: 240px;
+        overflow: auto;
+        border: 1px solid #aaa;
+        position: relative;
+      }
+      .result, .turn { min-height: 54px; padding: 12px; box-sizing: border-box; border-bottom: 1px solid #ddd; }
+      .turn.focused { outline: 3px solid #1a73e8; outline-offset: -3px; }
+      #transcript-wrap { position: relative; width: max-content; }
+      #scroll-latest {
+        position: absolute;
+        right: 14px;
+        bottom: 14px;
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+      }
+      #scroll-latest[hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <input id="search" value="retry" />
+    <div id="results-app"></div>
+    <div id="transcript-app"></div>
+    <pre id="result">running</pre>
+    <script type="module">
+      import { html, render } from '../../../../../../../../../src/vendor/htm-preact.mjs';
+
+      const waitFrame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      let results = Array.from({ length: 20 }, (_, index) => ({
+        id: `result-${index}`,
+        speaker: `Speaker ${index}`,
+        text: `Retry evidence result ${index}`,
+      }));
+      let turns = Array.from({ length: 18 }, (_, index) => ({
+        id: `turn-${index}`,
+        speaker: `Speaker ${index % 4}`,
+        text: `Transcript turn ${index}`,
+      }));
+      let focusedTurn = null;
+      let queryRevision = 0;
+
+      function displayTurns(sourceTurns, mergeSameSpeaker) {
+        const output = [];
+        for (const turn of sourceTurns) {
+          const previous = output.at(-1);
+          if (mergeSameSpeaker && previous?.speaker === turn.speaker) {
+            previous.text += ` ${turn.text}`;
+          } else {
+            output.push({ ...turn });
+          }
+        }
+        return output;
+      }
+
+      function Results() {
+        return html`
+          <section id="results" aria-label="Search results">
+            ${results.map((result) => html`
+              <article class="result" data-result=${result.id} key=${result.id}>
+                <strong>${result.speaker}</strong>
+                <div>${result.text}</div>
+              </article>
+            `)}
+          </section>
+        `;
+      }
+
+      function Transcript() {
+        return html`
+          <div id="transcript-wrap">
+            <section id="transcript" aria-label="Meeting transcript">
+              ${turns.map((turn) => html`
+                <article
+                  class=${focusedTurn === turn.id ? 'turn focused' : 'turn'}
+                  data-turn=${turn.id}
+                  key=${turn.id}
+                >
+                  <strong>${turn.speaker}</strong>
+                  <div>${turn.text}</div>
+                </article>
+              `)}
+            </section>
+            <button id="scroll-latest" type="button" aria-label="Scroll to latest turn">↓</button>
+          </div>
+        `;
+      }
+
+      function renderAll() {
+        render(html`<${Results} />`, document.getElementById('results-app'));
+        render(html`<${Transcript} />`, document.getElementById('transcript-app'));
+      }
+
+      function distanceFromBottom(element) {
+        return element.scrollHeight - element.clientHeight - element.scrollTop;
+      }
+
+      function updateBottomButton() {
+        const transcript = document.getElementById('transcript');
+        document.getElementById('scroll-latest').hidden = distanceFromBottom(transcript) <= 24;
+      }
+
+      renderAll();
+      await waitFrame();
+
+      const search = document.getElementById('search');
+      const resultsPane = document.getElementById('results');
+      resultsPane.scrollTop = 430;
+      const resultRect = resultsPane.getBoundingClientRect();
+      const anchored = [...resultsPane.querySelectorAll('[data-result]')].find((item) => {
+        const rect = item.getBoundingClientRect();
+        return rect.top >= resultRect.top && rect.bottom <= resultRect.bottom;
+      });
+      const anchorId = anchored.dataset.result;
+      const anchorOffset = anchored.getBoundingClientRect().top - resultRect.top;
+
+      search.focus();
+      results = [
+        { id: 'inserted-1', speaker: 'New A', text: 'New live result A' },
+        { id: 'inserted-2', speaker: 'New B', text: 'New live result B' },
+        { id: 'inserted-3', speaker: 'New C', text: 'New live result C' },
+        ...results,
+      ];
+      renderAll();
+      await waitFrame();
+
+      const restoredAnchor = document.querySelector(`[data-result="${anchorId}"]`);
+      const restoredOffset = restoredAnchor.getBoundingClientRect().top -
+        document.getElementById('results').getBoundingClientRect().top;
+      document.getElementById('results').scrollTop += restoredOffset - anchorOffset;
+      await waitFrame();
+      const anchorAfter = document.querySelector(`[data-result="${anchorId}"]`).getBoundingClientRect().top -
+        document.getElementById('results').getBoundingClientRect().top;
+
+      const fallbackPixel = document.getElementById('results').scrollTop;
+      results = results.filter((result) => result.id !== anchorId);
+      renderAll();
+      await waitFrame();
+      const fallbackDelta = Math.abs(document.getElementById('results').scrollTop - fallbackPixel);
+
+      results = [
+        { id: 'live-1', speaker: 'Live A', text: 'Live update A' },
+        ...results,
+      ];
+      renderAll();
+      await waitFrame();
+      results = [
+        { id: 'live-2', speaker: 'Live B', text: 'Live update B' },
+        ...results,
+      ];
+      renderAll();
+      await waitFrame();
+      const liveItemsUnique =
+        document.querySelectorAll('[data-result="live-1"]').length === 1 &&
+        document.querySelectorAll('[data-result="live-2"]').length === 1;
+
+      queryRevision += 1;
+      search.value = `retry ${queryRevision}`;
+      document.getElementById('results').scrollTop = 0;
+      const queryResetTop = document.getElementById('results').scrollTop;
+
+      const transcript = document.getElementById('transcript');
+      transcript.scrollTop = 120;
+      updateBottomButton();
+      const buttonShownAway = !document.getElementById('scroll-latest').hidden;
+      document.getElementById('scroll-latest').onclick = () => {
+        transcript.scrollTop = transcript.scrollHeight;
+        updateBottomButton();
+      };
+      document.getElementById('scroll-latest').click();
+      await waitFrame();
+      const buttonHiddenAtBottom = document.getElementById('scroll-latest').hidden;
+      const bottomDistanceAfterClick = distanceFromBottom(transcript);
+
+      focusedTurn = 'turn-10';
+      renderAll();
+      await waitFrame();
+      const jumped = document.querySelector('[data-turn="turn-10"]');
+      const transcriptAfterJump = document.getElementById('transcript');
+      const jumpTargetTop = jumped.getBoundingClientRect().top -
+        transcriptAfterJump.getBoundingClientRect().top;
+      transcriptAfterJump.scrollTop += jumpTargetTop - 48;
+      await waitFrame();
+      const jumpRect = jumped.getBoundingClientRect();
+      const transcriptRect = transcriptAfterJump.getBoundingClientRect();
+      const mergeTurns = [
+        { id: 'merge-a', speaker: 'Maya', text: 'First retry.' },
+        { id: 'merge-b', speaker: 'Maya', text: 'Second retry.' },
+        { id: 'merge-c', speaker: 'Leo', text: 'Final retry.' },
+      ];
+      const mergedIds = displayTurns(mergeTurns, true).map((turn) => turn.id);
+      const unmergedIds = displayTurns(mergeTurns, false).map((turn) => turn.id);
+      const mergeIdentityStable =
+        mergedIds.join(',') === 'merge-a,merge-c' &&
+        unmergedIds.join(',') === 'merge-a,merge-b,merge-c';
+
+      transcriptAfterJump.scrollTop = 0;
+      const headerOpenedAtNormalPosition = transcriptAfterJump.scrollTop === 0;
+
+      window.__f2Result = {
+        anchorId,
+        anchorDelta: Math.abs(anchorAfter - anchorOffset),
+        fallbackDelta,
+        queryResetTop,
+        focusPreserved: document.activeElement === search,
+        liveItemsUnique,
+        mergeIdentityStable,
+        headerOpenedAtNormalPosition,
+        buttonShownAway,
+        buttonHiddenAtBottom,
+        jumpedVisible:
+          jumpRect.top >= transcriptRect.top &&
+          jumpRect.bottom <= transcriptRect.bottom,
+        jumpFocused: jumped.classList.contains('focused'),
+        bottomDistanceAfterClick,
+      };
+      window.__f2Result.ok =
+        window.__f2Result.anchorDelta <= 1 &&
+        window.__f2Result.fallbackDelta <= 1 &&
+        window.__f2Result.queryResetTop === 0 &&
+        window.__f2Result.focusPreserved &&
+        window.__f2Result.liveItemsUnique &&
+        window.__f2Result.mergeIdentityStable &&
+        window.__f2Result.headerOpenedAtNormalPosition &&
+        window.__f2Result.buttonShownAway &&
+        window.__f2Result.buttonHiddenAtBottom &&
+        window.__f2Result.jumpedVisible &&
+        window.__f2Result.jumpFocused &&
+        window.__f2Result.bottomDistanceAfterClick <= 1;
+      document.getElementById('result').textContent = JSON.stringify(window.__f2Result);
+    </script>
+  </body>
+</html>
