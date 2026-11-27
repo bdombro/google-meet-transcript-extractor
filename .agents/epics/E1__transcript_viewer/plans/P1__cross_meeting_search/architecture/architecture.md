@@ -1,12 +1,57 @@
 # P1 search architecture
 
-## System summary
+## Overview
 
 Cross-meeting search runs entirely inside the existing zero-build viewer. The
 viewer reads meetings from `chrome.storage.local`, derives a search model in
 memory, and renders either transcript mode or grouped search-results mode with
 Preact + HTM. No server, persisted search index, worker, or new runtime dependency
 is added.
+
+1. **Keep it client-side**
+   - Existing JavaScript + Preact + HTM
+   - No backend, database, worker, persisted index, or build step
+   - `chrome.storage.local` remains authoritative
+2. **Separate pure search logic**
+   - Query parser for words, phrases, and `speaker:`
+   - Merge-aware display turns
+   - Matching and metadata-only result classification
+   - Newest-first meeting grouping and scope filtering
+   - Safe highlight-range calculation
+   - Pure helpers remain easy to unit test
+3. **Keep viewer state in Preact**
+   - Separate transient values for query/search mode, selected meeting, scoped
+     meetings, checked batch meetings, selected result/jump target,
+     edit/menu/portrait state, and scroll anchors
+   - Scope selection and batch checkboxes remain independent
+4. **Render two main modes**
+   - Transcript mode
+   - Grouped search-results mode
+   - Selecting a result exits search, selects its meeting, scrolls to the exact
+     turn, and preserves the query and highlights
+5. **Render untrusted text safely**
+   - Preact text nodes plus `<mark>` elements only
+   - No `innerHTML` or `dangerouslySetInnerHTML`
+   - Hostile strings remain visible but inert
+6. **Preserve scroll position**
+   - Capture the visible result anchor before live updates
+   - Restore it after Preact reconciliation
+   - Fall back to the previous pixel position
+   - Search-query changes reset results to the top
+   - Transcript jumps override bottom-follow once
+   - The floating down button restores bottom-follow and hides
+7. **Preserve current viewer behavior**
+   - Existing import/download/delete/YAML edit flows remain
+   - Search and clearing are disabled during YAML editing
+   - Portrait controls continue controlling sidebar visibility
+   - Storage events update results live without stealing focus
+8. **Split verification by risk**
+   - Node unit tests for parser, matching, merge, scope, and highlights
+   - Viewer DOM tests for interactions and state
+   - Browser fixtures for scrolling, reconciliation, and safe rendering
+
+The architecture favors simplicity and no new infrastructure over large-corpus
+scalability. No performance requirement or workload currently justifies an index.
 
 ## Boundaries
 

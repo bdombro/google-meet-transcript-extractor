@@ -1,0 +1,146 @@
+schema: design-feasibility/v1
+requirements:
+  D1/R1:
+    statement: "Viewer tools register only when WebMCP is available."
+    studies:
+      - path: feasibility/F1__webmcp_registration.md
+        satisfies: "Official WebMCP API and implementation-status documentation establish optional registration."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R2:
+    statement: "WebMCP tools remain read-only."
+    studies: []
+    no_study_rationale: "This is a tool-surface constraint enforced by implementation contracts and tests; no platform feasibility risk."
+    unsatisfied: null
+  D1/R3:
+    statement: "Tool registration is cleaned up with the viewer."
+    studies:
+      - path: feasibility/F1__webmcp_registration.md
+        satisfies: "The documented AbortSignal registration lifecycle supports deterministic unregistration."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R4:
+    statement: "Tools publish schemas, descriptions, and read-only annotations."
+    studies:
+      - path: feasibility/F1__webmcp_registration.md
+        satisfies: "Official WebMCP registration accepts JSON schemas and annotations."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R5:
+    statement: "Turn results contain stable references."
+    studies:
+      - path: feasibility/F2__storage_cursor_reads.md
+        satisfies: "Existing captured caption IDs and ISO timestamps provide stable references."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R6:
+    statement: "Paged and incremental results include cursors and completion state."
+    studies:
+      - path: feasibility/F2__storage_cursor_reads.md
+        satisfies: "A cursor based on entry order and stable IDs supports bounded continuation."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R7:
+    statement: "Responses enforce explicit bounds."
+    studies: []
+    no_study_rationale: "Bounds are pure API contracts and deterministic validation; no browser capability risk."
+    unsatisfied: null
+  D1/R8:
+    statement: "Invalid inputs return structured tool errors."
+    studies: []
+    no_study_rationale: "Input validation and result shaping are application logic; verify with unit tests."
+    unsatisfied: null
+  D1/R9:
+    statement: "list_transcripts returns paged meeting metadata."
+    studies:
+      - path: feasibility/F2__storage_cursor_reads.md
+        satisfies: "Meeting storage already provides sorted structured meeting records."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R10:
+    statement: "search_transcripts uses existing query semantics."
+    studies:
+      - path: feasibility/F2__storage_cursor_reads.md
+        satisfies: "The P1 search engine can run from stored meeting records without viewer UI state."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R11:
+    statement: "get_transcript_outline returns a bounded preview per turn."
+    studies: []
+    no_study_rationale: "First-sentence extraction is deterministic application logic; verify with unit tests."
+    unsatisfied: null
+  D1/R12:
+    statement: "get_transcript_context returns bounded neighboring turns."
+    studies:
+      - path: feasibility/F2__storage_cursor_reads.md
+        satisfies: "Stable IDs and entry ordering support neighbor slicing."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R13:
+    statement: "get_turn_range supports IDs, timestamps, and cursors."
+    studies:
+      - path: feasibility/F2__storage_cursor_reads.md
+        satisfies: "Existing entry order, IDs, and timestamps support bounded range resolution."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R14:
+    statement: "get_meeting_context returns compact current or selected meeting context."
+    studies:
+      - path: feasibility/F2__storage_cursor_reads.md
+        satisfies: "Storage records contain lifecycle, speaker, and latest-turn inputs."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R15:
+    statement: "watch_transcript accepts meeting/cursor/limit/wait inputs."
+    studies:
+      - path: feasibility/F3__watch_long_poll.md
+        satisfies: "A bounded long-poll service can expose all specified inputs."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R16:
+    statement: "Watch resolves on new turns, timeout, end, or teardown."
+    studies:
+      - path: feasibility/F3__watch_long_poll.md
+        satisfies: "A bounded polling promise can resolve on each required terminal condition."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R17:
+    statement: "Watch cursors never duplicate turns."
+    studies:
+      - path: feasibility/F3__watch_long_poll.md
+        satisfies: "Stable entry IDs provide monotonic after-cursor slicing."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R18:
+    statement: "Watching current reports no active meeting distinctly."
+    studies:
+      - path: feasibility/F3__watch_long_poll.md
+        satisfies: "Recording meetings can be selected independently from saved ended meetings."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R19:
+    statement: "Live watch reflects storage-backed captured turns."
+    studies:
+      - path: feasibility/F3__watch_long_poll.md
+        satisfies: "The watch service rereads authoritative storage without page reload."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R20:
+    statement: "Timeout and ended watches are successful empty cursor updates, not errors."
+    studies:
+      - path: feasibility/F3__watch_long_poll.md
+        satisfies: "Watch result states can distinguish empty completion from input failure."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R21:
+    statement: "All data tools preserve transcript turn order and IDs."
+    studies:
+      - path: feasibility/F2__storage_cursor_reads.md
+        satisfies: "All slices preserve the authoritative entry ordering and stable IDs."
+    no_study_rationale: null
+    unsatisfied: null
+  D1/R22:
+    statement: "Tool outputs remain JSON-safe text."
+    studies: []
+    no_study_rationale: "WebMCP serialization and transcript values are already JSON-safe application data; unit tests verify no HTML interpretation."
+    unsatisfied: null

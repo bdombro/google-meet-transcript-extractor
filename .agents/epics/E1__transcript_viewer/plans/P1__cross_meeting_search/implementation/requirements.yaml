@@ -1,0 +1,418 @@
+schema: implementation-requirements/v1
+requirements:
+  D1/R1:
+    statement: "Non-whitespace input activates search mode."
+    tasks: &t002c1
+      - id: T002
+        checks: [C1]
+    unsatisfied: null
+  D1/R2:
+    statement: "Populated search focus or editing re-enters search mode."
+    tasks: *t002c1
+    unsatisfied: null
+  D1/R3:
+    statement: "Search shortcuts focus and select the input."
+    tasks: &t002c3
+      - id: T002
+        checks: [C3]
+    unsatisfied: null
+  D1/R4:
+    statement: "Search mode hides the transcript."
+    tasks: &t002c1_t003c1
+      - id: T002
+        checks: [C1]
+      - id: T003
+        checks: [C1]
+    unsatisfied: null
+  D1/R5:
+    statement: "Search results replace the transcript in a scrollable region."
+    tasks: *t002c1_t003c1
+    unsatisfied: null
+  D1/R6:
+    statement: "The header displays search counts."
+    tasks: *t002c1_t003c1
+    unsatisfied: null
+  D1/R8:
+    statement: "Clearing search resets scope."
+    tasks: *t002c1
+    unsatisfied: null
+  D1/R9:
+    statement: "Clearing search exits search mode."
+    tasks: *t002c1
+    unsatisfied: null
+  D1/R10:
+    statement: "Clearing search removes result and jump emphasis."
+    tasks: *t002c1
+    unsatisfied: null
+  D1/R11:
+    statement: "Search tokens are case-insensitive AND conditions."
+    tasks: &t001c1
+      - id: T001
+        checks: [C1]
+    unsatisfied: null
+  D1/R12:
+    statement: "Quoted phrases match exact contiguous text."
+    tasks: *t001c1
+    unsatisfied: null
+  D1/R13:
+    statement: "speaker terms support plain and quoted names."
+    tasks: *t001c1
+    unsatisfied: null
+  D1/R14:
+    statement: "Every speaker term matches the turn speaker."
+    tasks: *t001c1
+    unsatisfied: null
+  D1/R15:
+    statement: "Remaining terms match turn or metadata with one direct turn-field match."
+    tasks: *t001c1
+    unsatisfied: null
+  D1/R16:
+    statement: "All-metadata matches render once as metadata-only."
+    tasks:
+      - id: T001
+        checks: [C1]
+      - id: T002
+        checks: [C2]
+    unsatisfied: null
+  D1/R17:
+    statement: "Turn boundaries and timestamps follow merge state."
+    tasks: *t001c1
+    unsatisfied: null
+  D1/R51:
+    statement: "Incomplete query syntax remains forgiving."
+    tasks: *t001c1
+    unsatisfied: null
+  D1/R18:
+    statement: "Zero-match meetings are hidden during search."
+    tasks: *t002c1
+    unsatisfied: null
+  D1/R19:
+    statement: "Visible meetings display their match status."
+    tasks: *t002c1_t003c1
+    unsatisfied: null
+  D1/R20:
+    statement: "Meeting rows toggle search scope."
+    tasks: *t002c1
+    unsatisfied: null
+  D1/R21:
+    statement: "Multiple meetings can be scoped."
+    tasks: *t002c1
+    unsatisfied: null
+  D1/R22:
+    statement: "Scope filters result groups."
+    tasks: *t002c1
+    unsatisfied: null
+  D1/R23:
+    statement: "Empty scope returns to all matches."
+    tasks: *t002c1
+    unsatisfied: null
+  D1/R24:
+    statement: "Scope and batch checkboxes remain independent."
+    tasks: *t002c1
+    unsatisfied: null
+  D1/R49:
+    statement: "Query changes retain only still-matching scope."
+    tasks: *t002c1
+    unsatisfied: null
+  D1/R52:
+    statement: "Hidden checked meetings stay checked but are excluded from visible batch actions."
+    tasks: *t002c1
+    unsatisfied: null
+  D1/R25:
+    statement: "Results are grouped, newest-first, and scoped."
+    tasks: &t001c1_t002c2_t003c1
+      - id: T001
+        checks: [C1]
+      - id: T002
+        checks: [C2]
+      - id: T003
+        checks: [C1]
+    unsatisfied: null
+  D1/R27:
+    statement: "Meeting groups show metadata and match counts."
+    tasks: &t002c2_t003c1
+      - id: T002
+        checks: [C2]
+      - id: T003
+        checks: [C1]
+    unsatisfied: null
+  D1/R28:
+    statement: "Meeting headers open the meeting at normal position and retain query highlights."
+    tasks: &t002c2
+      - id: T002
+        checks: [C2]
+    unsatisfied: null
+  D1/R29:
+    statement: "Matching turns show speaker prefix, timestamp, and text."
+    tasks: *t002c2_t003c1
+    unsatisfied: null
+  D1/R30:
+    statement: "Matches highlight in light and dark themes."
+    tasks: &t001c2_t002c2_t003c1
+      - id: T001
+        checks: [C2]
+      - id: T002
+        checks: [C2]
+      - id: T003
+        checks: [C1]
+    unsatisfied: null
+  D1/R31:
+    statement: "Untrusted caption and metadata strings render safely as text."
+    tasks: *t001c2_t002c2_t003c1
+    unsatisfied: null
+  D1/R33:
+    statement: "Selecting a matching turn exits search mode."
+    tasks: *t002c2
+    unsatisfied: null
+  D1/R34:
+    statement: "Selecting a matching turn selects its meeting."
+    tasks: *t002c2
+    unsatisfied: null
+  D1/R35:
+    statement: "Result selection scrolls to the current displayed turn."
+    tasks: *t002c3
+    unsatisfied: null
+  D1/R36:
+    statement: "Jumped turns are emphasized and retain safe highlights."
+    tasks:
+      - id: T001
+        checks: [C2]
+      - id: T002
+        checks: [C2]
+    unsatisfied: null
+  D1/R37:
+    statement: "Result selection retains query text."
+    tasks: *t002c2
+    unsatisfied: null
+  D1/R39:
+    statement: "No matches shows query-aware feed and sidebar states."
+    tasks: *t002c2_t003c1
+    unsatisfied: null
+  D1/R40:
+    statement: "No saved meetings shows a no-transcript state."
+    tasks: *t002c2_t003c1
+    unsatisfied: null
+  D1/R41:
+    statement: "Merge toggles recompute grouping, highlights, and counts."
+    tasks: *t002c3
+    unsatisfied: null
+  D1/R42:
+    statement: "Live updates refresh results without resetting scroll."
+    tasks: *t002c3
+    unsatisfied: null
+  D1/R50:
+    statement: "Live updates preserve anchors and query changes reset to top."
+    tasks: *t002c3
+    unsatisfied: null
+  D1/R43:
+    statement: "YAML edit mode disables search mutation."
+    tasks: *t002c1
+    unsatisfied: null
+  D1/R44:
+    statement: "Batch actions operate only on visible matching meetings."
+    tasks: *t002c1
+    unsatisfied: null
+  D1/R45:
+    statement: "Portrait controls expand for search and collapse over full-height results."
+    tasks:
+      - id: T002
+        checks: [C3]
+      - id: T003
+        checks: [C2]
+    unsatisfied: null
+  D1/R46:
+    statement: "Updated counts are announced politely without focus theft."
+    tasks: *t002c3
+    unsatisfied: null
+  D1/R47:
+    statement: "Search controls are keyboard-operable and scoped controls expose aria state."
+    tasks: *t002c3
+    unsatisfied: null
+  D1/R48:
+    statement: "Escape clears a non-empty search outside edit mode."
+    tasks: *t002c3
+    unsatisfied: null
+  D1/R53:
+    statement: "The floating transcript button restores bottom-follow and hides."
+    tasks:
+      - id: T002
+        checks: [C3]
+      - id: T003
+        checks: [C2]
+    unsatisfied: null
+  architecture/topics/software.md#A1:
+    statement: "Use the existing zero-build MV3 JavaScript and Preact runtime."
+    tasks:
+      - id: T004
+        checks: [C1]
+      - id: T001
+        checks: [C3]
+    unsatisfied: null
+  architecture/topics/software.md#A2:
+    statement: "Keep search computation in pure viewer-local helpers."
+    tasks:
+      - id: T001
+        checks: [C1]
+      - id: T004
+        checks: [C1]
+    unsatisfied: null
+  architecture/topics/software.md#A3:
+    statement: "Treat storage and settings as authoritative derived-state inputs."
+    tasks: *t002c3
+    unsatisfied: null
+  architecture/topics/search__query.md#A1:
+    statement: "Parse text and speaker terms with forgiving quote behavior."
+    tasks: *t001c1
+    unsatisfied: null
+  architecture/topics/search__query.md#A2:
+    statement: "Normalize entries using current merge state."
+    tasks: *t001c1
+    unsatisfied: null
+  architecture/topics/search__query.md#A3:
+    statement: "Match case-insensitively with conjunction and direct-turn precedence."
+    tasks: *t001c1
+    unsatisfied: null
+  architecture/topics/search__query.md#A4:
+    statement: "Emit one metadata-only result when all terms are metadata-backed."
+    tasks: *t001c1
+    unsatisfied: null
+  architecture/topics/search__query.md#A5:
+    statement: "Group, sort, scope, and retain matched terms."
+    tasks: *t001c1
+    unsatisfied: null
+  architecture/topics/search__state.md#A1:
+    statement: "ViewerApp owns transient search and selection state."
+    tasks: *t002c1
+    unsatisfied: null
+  architecture/topics/search__state.md#A2:
+    statement: "Search mode derives from non-empty query and clears atomically."
+    tasks: *t002c1
+    unsatisfied: null
+  architecture/topics/search__state.md#A3:
+    statement: "Search scope and batch selection are separate sets."
+    tasks: *t002c1
+    unsatisfied: null
+  architecture/topics/search__state.md#A4:
+    statement: "Query changes prune scope and reset empty scope."
+    tasks: *t002c1
+    unsatisfied: null
+  architecture/topics/search__state.md#A5:
+    statement: "Result selection exits search, retains query, and records jumps."
+    tasks: *t002c2
+    unsatisfied: null
+  architecture/topics/search__state.md#A6:
+    statement: "YAML edit mode guards search mutation."
+    tasks: *t002c1
+    unsatisfied: null
+  architecture/topics/search__state.md#A7:
+    statement: "Storage refresh recomputes search from authoritative data."
+    tasks: *t002c1
+    unsatisfied: null
+  architecture/topics/search__rendering.md#A1:
+    statement: "Render SearchResults in place of transcript mode."
+    tasks: *t002c2_t003c1
+    unsatisfied: null
+  architecture/topics/search__rendering.md#A2:
+    statement: "Render safe text and mark segments only."
+    tasks: *t001c2_t002c2_t003c1
+    unsatisfied: null
+  architecture/topics/search__rendering.md#A3:
+    statement: "Use stable meeting and display-turn keys."
+    tasks: *t002c2
+    unsatisfied: null
+  architecture/topics/search__rendering.md#A4:
+    statement: "Use native buttons for group and turn actions."
+    tasks: *t002c2
+    unsatisfied: null
+  architecture/topics/search__rendering.md#A5:
+    statement: "Render explicit no-match and no-data states."
+    tasks: *t002c2_t003c1
+    unsatisfied: null
+  architecture/topics/search__rendering.md#A6:
+    statement: "Render metadata-only groups without synthetic turns."
+    tasks: *t002c2_t003c1
+    unsatisfied: null
+  architecture/topics/search__scrolling.md#A1:
+    statement: "Search results and transcript use separate scroll containers."
+    tasks: *t002c3
+    unsatisfied: null
+  architecture/topics/search__scrolling.md#A2:
+    statement: "Live result updates preserve visible anchors or pixel position."
+    tasks: *t002c3
+    unsatisfied: null
+  architecture/topics/search__scrolling.md#A3:
+    statement: "Result selection performs a one-shot turn jump."
+    tasks: *t002c3
+    unsatisfied: null
+  architecture/topics/search__scrolling.md#A4:
+    statement: "Transcript bottom-follow uses a 24px boundary."
+    tasks: *t002c3
+    unsatisfied: null
+  architecture/topics/search__scrolling.md#A5:
+    statement: "A native floating button restores transcript bottom-follow."
+    tasks:
+      - id: T002
+        checks: [C3]
+      - id: T003
+        checks: [C2]
+    unsatisfied: null
+  architecture/topics/search__responsive.md#A1:
+    statement: "Portrait controls preserve full-height results and transcript."
+    tasks:
+      - id: T002
+        checks: [C3]
+      - id: T003
+        checks: [C2]
+    unsatisfied: null
+  architecture/topics/search__responsive.md#A2:
+    statement: "Portrait visibility does not mutate search state."
+    tasks: *t002c3
+    unsatisfied: null
+  architecture/topics/search__accessibility.md#A1:
+    statement: "Interactive search controls are native elements."
+    tasks:
+      - id: T002
+        checks: [C3]
+      - id: T003
+        checks: [C2]
+    unsatisfied: null
+  architecture/topics/search__accessibility.md#A2:
+    statement: "Scoped controls expose aria-pressed and native activation."
+    tasks: *t002c3
+    unsatisfied: null
+  architecture/topics/search__accessibility.md#A3:
+    statement: "Result counts use a polite live region without focus theft."
+    tasks: *t002c3
+    unsatisfied: null
+  architecture/topics/search__accessibility.md#A4:
+    statement: "One guarded handler owns search shortcuts and Escape."
+    tasks: *t002c3
+    unsatisfied: null
+  architecture/topics/search__accessibility.md#A5:
+    statement: "YAML edit mode blocks search interaction."
+    tasks: *t002c3
+    unsatisfied: null
+  architecture/topics/search__testing.md#A1:
+    statement: "Pure query and highlight behavior uses Node tests."
+    tasks:
+      - id: T001
+        checks: [C1, C2]
+    unsatisfied: null
+  architecture/topics/search__testing.md#A2:
+    statement: "Viewer interaction and accessibility use injected-DOM tests."
+    tasks:
+      - id: T002
+        checks: [C1, C3]
+    unsatisfied: null
+  architecture/topics/search__testing.md#A3:
+    statement: "Scroll, reconciliation, and safe rendering use browser verification."
+    tasks: *t002c3
+    unsatisfied: null
+  architecture/topics/search__testing.md#A4:
+    statement: "Every task maps to D/R and A requirements."
+    tasks:
+      - id: T001
+        checks: [C3]
+      - id: T004
+        checks: [C1]
+    unsatisfied: null

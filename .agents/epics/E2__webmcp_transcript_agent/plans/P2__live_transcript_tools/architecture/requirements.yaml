@@ -1,0 +1,166 @@
+schema: architecture-requirements/v1
+requirements:
+  D1/R1:
+    statement: "Register tools only when WebMCP exists."
+    topics:
+      - path: topics/webmcp__adapter.md#A2
+        satisfies: "Viewer passes WebMCP context only when available."
+    unsatisfied: null
+  D1/R2:
+    statement: "Tools remain read-only."
+    topics:
+      - path: topics/software.md#A3
+        satisfies: "WebMCP receives no storage write capability."
+      - path: topics/webmcp__adapter.md#A3
+        satisfies: "Adapter invokes read service methods only."
+    unsatisfied: null
+  D1/R3:
+    statement: "Registration cleans up on viewer destruction."
+    topics:
+      - path: topics/webmcp__adapter.md#A1
+        satisfies: "One AbortController owns registration."
+      - path: topics/webmcp__adapter.md#A4
+        satisfies: "Destroy aborts tools and active watches."
+    unsatisfied: null
+  D1/R4:
+    statement: "Tools publish schemas, descriptions, and read-only annotations."
+    topics:
+      - path: topics/webmcp__schemas.md#A2
+        satisfies: "Defines structured schemas for every public tool."
+      - path: topics/webmcp__adapter.md#A1
+        satisfies: "Registers the exact described tool set."
+    unsatisfied: null
+  D1/R5:
+    statement: "Turn results contain stable meeting and turn references."
+    topics:
+      - path: topics/transcripts__service.md#A3
+        satisfies: "Stable meeting and entry IDs are retained through all result shapes."
+      - path: topics/webmcp__schemas.md#A3
+        satisfies: "Schemas require reference, time, speaker, and text fields."
+    unsatisfied: null
+  D1/R6:
+    statement: "Paged results include cursor and completion state."
+    topics:
+      - path: topics/transcripts__service.md#A3
+        satisfies: "Service applies stable cursors before result serialization."
+      - path: topics/webmcp__schemas.md#A3
+        satisfies: "Public shapes require cursor and completion fields."
+    unsatisfied: null
+  D1/R7:
+    statement: "All result operations enforce explicit bounds."
+    topics:
+      - path: topics/transcripts__service.md#A3
+        satisfies: "Service applies bounded limits and cursor slicing."
+      - path: topics/webmcp__schemas.md#A4
+        satisfies: "Schemas define bounded maximum limits."
+    unsatisfied: null
+  D1/R8:
+    statement: "Invalid requests return structured errors."
+    topics:
+      - path: topics/transcripts__service.md#A5
+        satisfies: "Service emits structured validation failures."
+      - path: topics/webmcp__adapter.md#A3
+        satisfies: "Adapter maps service failures to tool errors."
+    unsatisfied: null
+  D1/R9:
+    statement: "list_transcripts returns paged newest-first metadata."
+    topics:
+      - path: topics/transcripts__service.md#A1
+        satisfies: "Service owns list operation."
+      - path: topics/transcripts__service.md#A3
+        satisfies: "List applies stable cursor pagination."
+      - path: topics/transcripts__service.md#A4
+        satisfies: "List returns compact metadata."
+    unsatisfied: null
+  D1/R10:
+    statement: "search_transcripts uses current grammar and structured filters."
+    topics:
+      - path: topics/transcripts__service.md#A2
+        satisfies: "Service reuses P1 search semantics."
+    unsatisfied: null
+  D1/R11:
+    statement: "Outline returns bounded turn previews."
+    topics:
+      - path: topics/transcripts__service.md#A1
+        satisfies: "Service owns outline operation."
+      - path: topics/transcripts__service.md#A4
+        satisfies: "Outline uses compact previews rather than full text."
+    unsatisfied: null
+  D1/R12:
+    statement: "Context expands one turn into bounded neighbors."
+    topics:
+      - path: topics/transcripts__service.md#A1
+        satisfies: "Service owns neighboring-turn lookup."
+      - path: topics/transcripts__service.md#A3
+        satisfies: "Stable turn IDs select and bound the window."
+    unsatisfied: null
+  D1/R13:
+    statement: "Turn range accepts IDs, timestamps, and cursor continuation."
+    topics:
+      - path: topics/transcripts__service.md#A1
+        satisfies: "Service owns range resolution."
+      - path: topics/transcripts__service.md#A3
+        satisfies: "Range uses stable ordering, IDs, and bounded cursors."
+    unsatisfied: null
+  D1/R14:
+    statement: "Meeting context returns compact saved or active meeting state."
+    topics:
+      - path: topics/transcripts__service.md#A1
+        satisfies: "Service owns active/saved meeting selection."
+      - path: topics/transcripts__service.md#A4
+        satisfies: "Context returns metadata plus bounded recent turns."
+    unsatisfied: null
+  D1/R15:
+    statement: "Watch accepts meeting, cursor, batch, and wait inputs."
+    topics:
+      - path: topics/transcripts__watch.md#A1
+        satisfies: "Watch inputs drive a bounded long-poll."
+    unsatisfied: null
+  D1/R16:
+    statement: "Watch resolves on new turns, timeout, end, or teardown."
+    topics:
+      - path: topics/transcripts__watch.md#A2
+        satisfies: "Defines every watch terminal condition."
+      - path: topics/webmcp__adapter.md#A4
+        satisfies: "Teardown aborts active watch work."
+    unsatisfied: null
+  D1/R17:
+    statement: "Watch cursors prevent duplicate turns."
+    topics:
+      - path: topics/transcripts__watch.md#A3
+        satisfies: "Cursor slices strictly after the last returned turn."
+    unsatisfied: null
+  D1/R18:
+    statement: "Watching current distinguishes no active recording."
+    topics:
+      - path: topics/transcripts__watch.md#A4
+        satisfies: "Current resolves to newest recording or a distinct none state."
+    unsatisfied: null
+  D1/R19:
+    statement: "Watch reflects live storage-backed turns."
+    topics:
+      - path: topics/software.md#A3
+        satisfies: "Storage is reread as the authoritative source."
+      - path: topics/transcripts__watch.md#A1
+        satisfies: "Long-poll repeatedly reads current stored entries."
+    unsatisfied: null
+  D1/R20:
+    statement: "Timeout and ended watch are successful empty states."
+    topics:
+      - path: topics/transcripts__watch.md#A2
+        satisfies: "Non-error terminal states retain cursor and status."
+    unsatisfied: null
+  D1/R21:
+    statement: "Read operations preserve source order and stable IDs."
+    topics:
+      - path: topics/transcripts__service.md#A3
+        satisfies: "All slicing operates on authoritative ordered entries."
+    unsatisfied: null
+  D1/R22:
+    statement: "Tool output remains JSON-safe text."
+    topics:
+      - path: topics/webmcp__schemas.md#A3
+        satisfies: "Public shapes constrain results to JSON-safe strings and objects."
+      - path: topics/transcripts__service.md#A5
+        satisfies: "Service returns serializable values and explicit errors."
+    unsatisfied: null

@@ -76,6 +76,14 @@ const SAMPLE_MEETINGS = [
   },
 ];
 
+function findElements(root, predicate, results = []) {
+  if (root?.nodeType === 1 && predicate(root)) results.push(root);
+  for (const child of root?.childNodes ?? []) {
+    findElements(child, predicate, results);
+  }
+  return results;
+}
+
 describe('viewer.js', () => {
   describe('filterMeetings', () => {
     it('returns all meetings when query is empty or whitespace', () => {
@@ -293,6 +301,17 @@ describe('viewer.js', () => {
           get attributes() {
             return Array.from(attrs, ([name, value]) => ({ name, value }));
           },
+          focus: (options) => {
+            doc.activeElement = el;
+            el.focused = true;
+            el.focusOptions = options;
+          },
+          select: () => {
+            el.selectionRange = [0, valueVal.length];
+          },
+          scrollIntoView: (options) => {
+            el.scrollIntoViewOptions = options;
+          },
           get id() {
             return attrs.get('id') ?? '';
           },
@@ -503,6 +522,7 @@ describe('viewer.js', () => {
       const doc = {
         nodeType: 9,
         body: null,
+        activeElement: null,
         getElementById: (id) => (doc.body ? findById(doc.body, id) : null),
         createElement: (tag) => makeEl(tag),
         createElementNS: (ns, tag) => makeEl(tag, ns),
@@ -581,8 +601,11 @@ describe('viewer.js', () => {
       const search = doc.getElementById('search-input');
       search.value = 'no such meeting';
       await search.dispatch('input');
-      assert.equal(preview.textContent, 'No meeting selected.');
-      assert.equal(preview.children.length, 0);
+      assert.equal(doc.getElementById('transcript-preview'), null);
+      assert.match(
+        doc.getElementById('search-results-container').textContent,
+        /No matches for "no such meeting"/,
+      );
       assert.equal(doc.getElementById('download-yaml-btn').disabled, true);
       controller.destroy();
     });
@@ -754,6 +777,195 @@ describe('viewer.js', () => {
       assert.equal(btn.getAttribute('aria-expanded'), 'false');
       assert.equal(btn.getAttribute('aria-label'), 'Show controls');
       controller.destroy();
+    });
+
+    it('keeps scope separate from visible batch selection and guards edit search controls', async () => {
+      const m1 = structuredClone(SAMPLE_MEETINGS[0]);
+      const m2 = structuredClone(SAMPLE_MEETINGS[1]);
+      m2.entries[0].text = 'Release review feedback is ready.';
+      const doc = createMockDoc();
+      const downloads = [];
+      const controller = await initViewer({
+        doc,
+        storageArea: createMockStorage({ meetings: { [m1.id]: m1, [m2.id]: m2 } }),
+        downloadFile: (filename, content) => downloads.push({ filename, content }),
+      });
+
+      const search = doc.getElementById('search-input');
+      search.value = 'release';
+      await search.dispatch('input');
+      let meetingButtons = findElements(
+        doc.body,
+        (node) => node.classList?.contains('meeting-item'),
+      );
+      assert.equal(meetingButtons.length, 2);
+      await meetingButtons[0].dispatch('click');
+      assert.equal(controller.getState().scopedMeetingIds.length, 1);
+      assert.equal(meetingButtons[0].getAttribute('aria-pressed'), 'true');
+
+      const checkboxForM1 = findElements(
+        doc.body,
+        (node) =>
+          node.classList?.contains('meeting-checkbox') &&
+          node.parentNode?.children?.[1]?.dataset?.meetingId === m1.id,
+      )[0];
+      const checkboxForM2 = findElements(
+        doc.body,
+        (node) =>
+          node.classList?.contains('meeting-checkbox') &&
+          node.parentNode?.children?.[1]?.dataset?.meetingId === m2.id,
+      )[0];
+      checkboxForM1.checked = true;
+      await checkboxForM1.dispatch('change');
+      checkboxForM2.checked = true;
+      await checkboxForM2.dispatch('change');
+      assert.deepEqual(new Set(controller.getState().checkedIds), new Set([m1.id, m2.id]));
+
+      search.value = 'staging';
+      await search.dispatch('input');
+      assert.deepEqual(controller.getState().checkedIds.sort(), [m1.id, m2.id].sort());
+      assert.equal(doc.getElementById('selected-count').textContent, '1 selected');
+      await doc.getElementById('download-selected-btn').dispatch('click');
+      assert.equal(downloads.length, 1);
+      assert.equal(downloads[0].filename, formatMeetingFilename(m1));
+
+      const resultTurn = findElements(
+        doc.body,
+        (node) => node.classList?.contains('search-result-turn'),
+      )[0];
+      await resultTurn.dispatch('click');
+      await doc.getElementById('edit-yaml-btn').dispatch('click');
+      assert.equal(search.disabled, true);
+      assert.equal(doc.getElementById('search-clear-btn').disabled, true);
+      await doc.dispatch('keydown', { key: 'Escape', target: search });
+      assert.equal(controller.getState().query, 'staging');
+      controller.destroy();
+    });
+
+    it('renders grouped safe highlights and jumps to the current transcript turn', async () => {
+      const meeting = structuredClone(SAMPLE_MEETINGS[0]);
+      meeting.title = '<script>Weekly release</script>';
+      const doc = createMockDoc();
+      const controller = await initViewer({
+        doc,
+        storageArea: createMockStorage({ meetings: { [meeting.id]: meeting } }),
+      });
+
+      const search = doc.getElementById('search-input');
+      search.value = 'script deployment';
+      await search.dispatch('input');
+
+      const title = findElements(
+        doc.body,
+        (node) => node.classList?.contains('search-result-title'),
+      )[0];
+      assert.equal(title.textContent, meeting.title);
+      assert.equal(title.children[0].tagName, 'MARK');
+      assert.equal(title.children.length, 2);
+
+      const turn = findElements(
+        doc.body,
+        (node) => node.classList?.contains('search-result-turn'),
+      )[0];
+      assert.equal(turn.tagName, 'BUTTON');
+      assert.equal(turn.dataset.meetingId, meeting.id);
+      assert.ok(turn.dataset.turnId);
+      await turn.dispatch('click');
+
+      assert.equal(doc.getElementById('search-results-container'), null);
+      assert.equal(search.value, 'script deployment');
+      const focused = findElements(
+        doc.body,
+        (node) => node.classList?.contains('transcript-jump-focus'),
+      );
+      assert.equal(focused.length, 1);
+      assert.equal(focused[0].dataset.turnId, turn.dataset.turnId);
+      assert.deepEqual(focused[0].scrollIntoViewOptions, { block: 'center' });
+      assert.equal(
+        findElements(doc.body, (node) => node.classList?.contains('search-result-highlight')).length >
+          0,
+        true,
+      );
+      controller.destroy();
+    });
+
+    it('supports search shortcuts, live result anchoring, and scroll-to-latest', async () => {
+      const m1 = structuredClone(SAMPLE_MEETINGS[0]);
+      const m2 = structuredClone(SAMPLE_MEETINGS[1]);
+      const storage = createMockStorage({ meetings: { [m1.id]: m1 } });
+      const doc = createMockDoc();
+      const controller = await initViewer({
+        doc,
+        storageArea: storage,
+        storageOnChanged: storage.onChanged,
+      });
+
+      await doc.dispatch('keydown', { key: '/', target: doc.body });
+      const search = doc.getElementById('search-input');
+      assert.equal(doc.activeElement, search);
+
+      search.value = 'release';
+      await search.dispatch('input');
+      const results = doc.getElementById('search-results-container');
+      results.scrollTop = 96;
+      await storage.set({ meetings: { [m1.id]: m1, [m2.id]: m2 } });
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      assert.equal(results.scrollTop, 96);
+      assert.match(
+        doc.getElementById('search-results-live').textContent,
+        /1 match across 1 meeting/,
+      );
+
+      await doc.dispatch('keydown', { key: 'Escape', target: doc.body });
+      assert.equal(controller.getState().query, '');
+      const transcript = doc.getElementById('transcript-scroll-container');
+      transcript.scrollTop = 100;
+      transcript.scrollHeight = 900;
+      transcript.clientHeight = 640;
+      await transcript.dispatch('scroll');
+      const latest = doc.getElementById('scroll-to-latest-btn');
+      assert.equal(latest.hidden, false);
+      await latest.dispatch('click');
+      assert.equal(transcript.scrollTop, transcript.scrollHeight);
+      assert.equal(latest.hidden, true);
+      controller.destroy();
+    });
+
+    it('optionally registers read-only WebMCP tools and cleans them up on destroy', async () => {
+      const registered = [];
+      const signals = [];
+      let aborted = false;
+      const modelContext = {
+        async registerTool(definition, options) {
+          registered.push(definition);
+          signals.push(options.signal);
+          options.signal.addEventListener('abort', () => {
+            aborted = true;
+          });
+        },
+      };
+      const controller = await initViewer({
+        doc: createMockDoc(),
+        storageArea: createMockStorage(),
+        modelContext,
+      });
+
+      assert.deepEqual(
+        registered.map((tool) => tool.name),
+        [
+          'list_transcripts',
+          'search_transcripts',
+          'get_meeting_context',
+          'get_transcript_outline',
+          'get_transcript_context',
+          'get_turn_range',
+          'watch_transcript',
+        ],
+      );
+      assert.equal(registered.every((tool) => tool.annotations.readOnlyHint), true);
+      controller.destroy();
+      assert.equal(aborted, true);
+      assert.equal(signals.every((signal) => signal.aborted), true);
     });
 
     it('keeps invalid YAML open with an inline error', async () => {

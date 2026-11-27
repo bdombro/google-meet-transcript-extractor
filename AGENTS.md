@@ -64,9 +64,12 @@
 
 ### Source: viewer
 
+- [src/viewer/search.js](./src/viewer/search.js) - Pure cross-meeting query parsing, display-turn matching, metadata results, scope filtering, and safe highlight ranges.
+- [src/viewer/transcript-service.js](./src/viewer/transcript-service.js) - Read-only transcript list/search/context/range service with bounded live watch cursors.
 - [src/viewer/viewer.css](./src/viewer/viewer.css) - Transcript viewer layout and styles.
 - [src/viewer/viewer.html](./src/viewer/viewer.html) - Viewer page shell mounting the Preact transcript viewer app.
-- [src/viewer/viewer.js](./src/viewer/viewer.js) - Preact + HTM viewer UI and controller for browsing, previewing, editing, importing, selecting, downloading, and deleting transcripts.
+- [src/viewer/viewer.js](./src/viewer/viewer.js) - Preact + HTM viewer UI and controller for browsing, cross-meeting search, result jumps, live scrolling, editing, importing, selecting, downloading, and deleting transcripts.
+- [src/viewer/webmcp.js](./src/viewer/webmcp.js) - Optional WebMCP adapter exposing seven read-only saved/live transcript tools.
 
 ### Scripts: preview
 
@@ -76,7 +79,6 @@
 
 - [fixtures/20261125_1545__CAMP_Standup.yaml](./fixtures/20261125_1545__CAMP_Standup.yaml) - One-off YAML export generated from the meeting fixture.
 - [fixtures/enable-captions.js](./fixtures/enable-captions.js) - Captions-enable console fixture for manual testing.
-- [fixtures/meeting1.html](./fixtures/meeting1.html) - Captured Google Meet captions DOM fixture.
 
 ### Tests
 
@@ -88,7 +90,10 @@
 - [tests/meet-state.test.js](./tests/meet-state.test.js) - Meeting URL and call-state detection tests.
 - [tests/popup.test.js](./tests/popup.test.js) - Popup meeting selection and YAML download tests.
 - [tests/preview-server.test.js](./tests/preview-server.test.js) - Local preview server, unpacked extension ID, and demo fallback tests.
+- [tests/search.test.js](./tests/search.test.js) - Cross-meeting query parsing, matching, merge, scope, metadata-only, and safe highlight tests.
 - [tests/service-worker.test.js](./tests/service-worker.test.js) - Background tab/session and message tests.
 - [tests/storage.test.js](./tests/storage.test.js) - Storage repository and batch operation tests.
-- [tests/viewer.test.js](./tests/viewer.test.js) - Viewer filtering, presentation, editing, YAML export, import, multi-select, and download tests.
+- [tests/transcript-service.test.js](./tests/transcript-service.test.js) - Transcript list/search/context/range/live-watch service tests.
+- [tests/viewer.test.js](./tests/viewer.test.js) - Viewer search state, presentation, live scrolling, accessibility, editing, YAML export, import, multi-select, and download tests.
+- [tests/webmcp.test.js](./tests/webmcp.test.js) - Optional WebMCP registration, schemas, routing, error, and cleanup tests.
 - [tests/yaml.test.js](./tests/yaml.test.js) - YAML rendering, parsing, timezone, wrapping, and filename tests.

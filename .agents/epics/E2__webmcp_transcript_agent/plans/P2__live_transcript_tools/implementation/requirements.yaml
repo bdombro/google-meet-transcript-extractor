@@ -1,0 +1,306 @@
+schema: implementation-requirements/v1
+requirements:
+  D1/R1:
+    statement: "Register only when WebMCP exists."
+    tasks:
+      - id: T002
+        checks: [C1]
+    unsatisfied: null
+  D1/R2:
+    statement: "Tools remain read-only."
+    tasks:
+      - id: T002
+        checks: [C1]
+    unsatisfied: null
+  D1/R3:
+    statement: "Registration cleans up on viewer destruction."
+    tasks:
+      - id: T002
+        checks: [C1]
+    unsatisfied: null
+  D1/R4:
+    statement: "Tools publish schemas, descriptions, and annotations."
+    tasks:
+      - id: T002
+        checks: [C1]
+    unsatisfied: null
+  D1/R5:
+    statement: "Turn results contain stable references."
+    tasks:
+      - id: T001
+        checks: [C1]
+    unsatisfied: null
+  D1/R6:
+    statement: "Paged/incremental results include cursors."
+    tasks:
+      - id: T001
+        checks: [C1]
+    unsatisfied: null
+  D1/R7:
+    statement: "Result operations enforce limits."
+    tasks:
+      - id: T001
+        checks: [C1]
+    unsatisfied: null
+  D1/R8:
+    statement: "Invalid inputs return structured errors."
+    tasks:
+      - id: T001
+        checks: [C1]
+      - id: T002
+        checks: [C1]
+    unsatisfied: null
+  D1/R9:
+    statement: "List metadata is paged and newest-first."
+    tasks:
+      - id: T001
+        checks: [C1]
+    unsatisfied: null
+  D1/R10:
+    statement: "Search uses existing query semantics and filters."
+    tasks:
+      - id: T001
+        checks: [C1]
+    unsatisfied: null
+  D1/R11:
+    statement: "Outline returns bounded previews."
+    tasks:
+      - id: T001
+        checks: [C1]
+    unsatisfied: null
+  D1/R12:
+    statement: "Context returns bounded neighboring turns."
+    tasks:
+      - id: T001
+        checks: [C1]
+    unsatisfied: null
+  D1/R13:
+    statement: "Turn range supports ID/time/cursor ranges."
+    tasks:
+      - id: T001
+        checks: [C1]
+    unsatisfied: null
+  D1/R14:
+    statement: "Meeting context supports active or selected meetings."
+    tasks:
+      - id: T001
+        checks: [C1]
+    unsatisfied: null
+  D1/R15:
+    statement: "Watch accepts meeting, cursor, limit, and wait."
+    tasks:
+      - id: T001
+        checks: [C2]
+      - id: T002
+        checks: [C2]
+    unsatisfied: null
+  D1/R16:
+    statement: "Watch resolves on each terminal condition."
+    tasks:
+      - id: T001
+        checks: [C2]
+      - id: T002
+        checks: [C2]
+    unsatisfied: null
+  D1/R17:
+    statement: "Watch cursors prevent duplicate turns."
+    tasks:
+      - id: T001
+        checks: [C2]
+      - id: T002
+        checks: [C2]
+    unsatisfied: null
+  D1/R18:
+    statement: "Watching current distinguishes no active meeting."
+    tasks:
+      - id: T001
+        checks: [C2]
+      - id: T002
+        checks: [C2]
+    unsatisfied: null
+  D1/R19:
+    statement: "Watch reflects storage-backed live turns."
+    tasks:
+      - id: T001
+        checks: [C2]
+      - id: T002
+        checks: [C2]
+    unsatisfied: null
+  D1/R20:
+    statement: "Timeout/end are successful cursor states."
+    tasks:
+      - id: T001
+        checks: [C2]
+      - id: T002
+        checks: [C2]
+    unsatisfied: null
+  D1/R21:
+    statement: "Read operations preserve order and IDs."
+    tasks:
+      - id: T001
+        checks: [C1]
+    unsatisfied: null
+  D1/R22:
+    statement: "Tool results remain JSON-safe text."
+    tasks:
+      - id: T001
+        checks: [C1]
+    unsatisfied: null
+  architecture/topics/software.md#A1:
+    statement: "Keep an optional zero-build JavaScript viewer adapter."
+    tasks:
+      - id: T002
+        checks: [C1]
+      - id: T003
+        checks: [C1]
+    unsatisfied: null
+  architecture/topics/software.md#A2:
+    statement: "Expose tools from viewer/preview, not Meet page."
+    tasks:
+      - id: T002
+        checks: [C1]
+      - id: T003
+        checks: [C1]
+    unsatisfied: null
+  architecture/topics/software.md#A3:
+    statement: "Read authoritative storage without write access."
+    tasks:
+      - id: T001
+        checks: [C1]
+    unsatisfied: null
+  architecture/topics/transcripts__service.md#A1:
+    statement: "One service owns all transcript reads."
+    tasks:
+      - id: T001
+        checks: [C1]
+    unsatisfied: null
+  architecture/topics/transcripts__service.md#A2:
+    statement: "Reuse P1 search with merge disabled."
+    tasks:
+      - id: T001
+        checks: [C1]
+    unsatisfied: null
+  architecture/topics/transcripts__service.md#A3:
+    statement: "Use stable cursors and apply bounds."
+    tasks:
+      - id: T001
+        checks: [C1]
+    unsatisfied: null
+  architecture/topics/transcripts__service.md#A4:
+    statement: "Keep list/search compact and expand explicitly."
+    tasks:
+      - id: T001
+        checks: [C1]
+    unsatisfied: null
+  architecture/topics/transcripts__service.md#A5:
+    statement: "Emit structured errors without false success."
+    tasks:
+      - id: T001
+        checks: [C1]
+    unsatisfied: null
+  architecture/topics/transcripts__watch.md#A1:
+    statement: "Use bounded long polling."
+    tasks:
+      - id: T001
+        checks: [C2]
+      - id: T002
+        checks: [C2]
+    unsatisfied: null
+  architecture/topics/transcripts__watch.md#A2:
+    statement: "Resolve all watch terminal states."
+    tasks:
+      - id: T001
+        checks: [C2]
+      - id: T002
+        checks: [C2]
+    unsatisfied: null
+  architecture/topics/transcripts__watch.md#A3:
+    statement: "Advance strictly after turn cursor."
+    tasks:
+      - id: T001
+        checks: [C2]
+      - id: T002
+        checks: [C2]
+    unsatisfied: null
+  architecture/topics/transcripts__watch.md#A4:
+    statement: "Current selects newest recording meeting."
+    tasks:
+      - id: T001
+        checks: [C2]
+      - id: T002
+        checks: [C2]
+    unsatisfied: null
+  architecture/topics/webmcp__adapter.md#A1:
+    statement: "One adapter registers exactly seven tools."
+    tasks:
+      - id: T002
+        checks: [C1]
+    unsatisfied: null
+  architecture/topics/webmcp__adapter.md#A2:
+    statement: "Viewer optionally supplies modelContext and read service."
+    tasks:
+      - id: T002
+        checks: [C1]
+    unsatisfied: null
+  architecture/topics/webmcp__adapter.md#A3:
+    statement: "Adapter maps service operations and errors."
+    tasks:
+      - id: T002
+        checks: [C1]
+    unsatisfied: null
+  architecture/topics/webmcp__adapter.md#A4:
+    statement: "Destroy aborts registrations and watches."
+    tasks:
+      - id: T002
+        checks: [C1]
+    unsatisfied: null
+  architecture/topics/webmcp__schemas.md#A1:
+    statement: "Register the exact seven tool names."
+    tasks:
+      - id: T002
+        checks: [C1]
+    unsatisfied: null
+  architecture/topics/webmcp__schemas.md#A2:
+    statement: "Use explicit JSON schemas."
+    tasks:
+      - id: T002
+        checks: [C1]
+    unsatisfied: null
+  architecture/topics/webmcp__schemas.md#A3:
+    statement: "Results include stable refs and completion fields."
+    tasks:
+      - id: T002
+        checks: [C1]
+    unsatisfied: null
+  architecture/topics/webmcp__schemas.md#A4:
+    statement: "Public limits are capped."
+    tasks:
+      - id: T002
+        checks: [C1]
+    unsatisfied: null
+  architecture/topics/webmcp__testing.md#A1:
+    statement: "Unit-test service operations."
+    tasks:
+      - id: T001
+        checks: [C1, C2]
+    unsatisfied: null
+  architecture/topics/webmcp__testing.md#A2:
+    statement: "Unit-test adapter registration and cleanup."
+    tasks:
+      - id: T002
+        checks: [C1]
+    unsatisfied: null
+  architecture/topics/webmcp__testing.md#A3:
+    statement: "Test viewer optional integration and destroy."
+    tasks:
+      - id: T002
+        checks: [C1]
+    unsatisfied: null
+  architecture/topics/webmcp__testing.md#A4:
+    statement: "Smoke-test optional browser capability."
+    tasks:
+      - id: T002
+        checks: [C1]
+      - id: T003
+        checks: [C1]
+    unsatisfied: null

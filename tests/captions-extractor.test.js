@@ -1,13 +1,10 @@
 /**
- * @fileoverview Unit tests for `src/shared/captions-extractor.js` using
- * `tests/helpers/mini-dom.js` and `fixtures/meeting1.html`.
+ * @fileoverview Unit tests for `src/shared/captions-extractor.js` using synthetic
+ * caption DOM fixtures and `tests/helpers/mini-dom.js`.
  */
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { parseHtmlFragment, MiniElement } from './helpers/mini-dom.js';
 import {
@@ -18,12 +15,26 @@ import {
   createCaptionTracker,
 } from '../src/shared/captions-extractor.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const fixturePath = path.resolve(__dirname, '../fixtures/meeting1.html');
-const meeting1Html = fs.readFileSync(fixturePath, 'utf8');
+function createMeetingCaptionsFixture(count = 54) {
+  const speakers = ['Ada Example', 'Blair Sample', 'Casey Demo'];
+  const blocks = [];
+  for (let index = 0; index < count; index += 1) {
+    const speaker = speakers[index % speakers.length];
+    blocks.push(
+      `<div><div><img src="https://example.test/${index}.png"><span>${speaker}</span></div>` +
+        `<div>Utterance ${index + 1}: this is synthetic caption data.</div></div>`,
+    );
+  }
+  return (
+    '<section><div role="region" aria-label="Captions">' +
+    blocks.join('') +
+    '<div><div><button>Jump to bottom</button></div><div>Ignore this control</div></div>' +
+    '</div></section>'
+  );
+}
 
-test('findCaptionsRegion locates the Meet captions region in fixtures/meeting1.html', () => {
-  const root = parseHtmlFragment(meeting1Html);
+test('findCaptionsRegion locates the Meet captions region', () => {
+  const root = parseHtmlFragment(createMeetingCaptionsFixture());
   const region = findCaptionsRegion(root);
 
   assert.ok(region, 'expected captions region to be found');
@@ -33,8 +44,8 @@ test('findCaptionsRegion locates the Meet captions region in fixtures/meeting1.h
   assert.equal(findCaptionsRegion(null), null);
 });
 
-test('extractAllCaptions extracts all 54 utterances from fixtures/meeting1.html and ignores trailing UI controls', () => {
-  const root = parseHtmlFragment(meeting1Html);
+test('extractAllCaptions extracts synthetic utterances and ignores trailing UI controls', () => {
+  const root = parseHtmlFragment(createMeetingCaptionsFixture());
   const region = findCaptionsRegion(root);
   const captions = extractAllCaptions(region);
 
@@ -42,12 +53,9 @@ test('extractAllCaptions extracts all 54 utterances from fixtures/meeting1.html 
 
   const speakers = new Set(captions.map((c) => c.speaker));
   for (const expectedSpeaker of [
-    'Ring of Query (DUB, Ground Floor)',
-    'Oisin Coburn',
-    'Nick Pirrello',
-    'Eugine Levitov',
-    'Eli Perl',
-    'Nik Mehrotra',
+    'Ada Example',
+    'Blair Sample',
+    'Casey Demo',
   ]) {
     assert.ok(speakers.has(expectedSpeaker), `expected speaker ${expectedSpeaker} to be present`);
   }
@@ -59,10 +67,13 @@ test('extractAllCaptions extracts all 54 utterances from fixtures/meeting1.html 
     assert.ok(!entry.text.includes('Jump to bottom'));
   }
 
-  assert.equal(captions[0].speaker, 'Ring of Query (DUB, Ground Floor)');
-  assert.ok(captions[0].text.startsWith("I guess I'm still nervous"));
-  assert.equal(captions[captions.length - 1].speaker, 'Nick Pirrello');
-  assert.equal(captions[captions.length - 1].text, 'Thanks');
+  assert.equal(captions[0].speaker, 'Ada Example');
+  assert.equal(captions[0].text, 'Utterance 1: this is synthetic caption data.');
+  assert.equal(captions[captions.length - 1].speaker, 'Casey Demo');
+  assert.equal(
+    captions[captions.length - 1].text,
+    'Utterance 54: this is synthetic caption data.',
+  );
 });
 
 test('extractCaptionBlock ignores hidden divs, button wrappers, and incomplete blocks', () => {

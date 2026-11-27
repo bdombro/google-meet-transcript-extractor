@@ -2,7 +2,7 @@
 
 Epic: [E1: Transcript viewer](../../README.md)
 
-Status: ✅ architecture complete; implementation not started.
+Status: ✅ design, architecture, and implementation complete.
 
 Find matching meetings and speaker turns across saved transcripts, then jump to a
 match without losing the query or highlights.

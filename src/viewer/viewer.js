@@ -9,6 +9,8 @@
 
 import { html, render } from '../vendor/htm-preact.mjs';
 import { useLayoutEffect, useRef, useState } from '../vendor/preact-hooks.mjs';
+import { createTranscriptService } from './transcript-service.js';
+import { registerTranscriptWebMcpTools } from './webmcp.js';
 import {
   listMeetings,
   getSettings,
@@ -25,6 +27,11 @@ import {
   resolveTimeZone,
   parseMeetingYaml,
 } from '../shared/yaml.js';
+import {
+  parseSearchQuery,
+  searchMeetings,
+  splitHighlightedText,
+} from './search.js';
 
 /**
  * @typedef {import('../shared/types.js').MeetingSession} MeetingSession
@@ -50,6 +57,7 @@ import {
  * @property {number} [downloadDelayMs] - Delay in ms between consecutive multi-file downloads.
  * @property {(input: string, init?: RequestInit) => Promise<Response>} [fetchImpl] - Fetch implementation for downloading the JSON Schema.
  * @property {string} [schemaUrl] - URL for the transcript JSON Schema file.
+ * @property {{ registerTool: Function } | null} [modelContext] - Optional WebMCP model context override.
  */
 
 /**
@@ -57,7 +65,7 @@ import {
  * @property {() => Promise<void>} refresh - Reloads meetings and settings from storage and re-renders the UI.
  * @property {(files: Array<{ name?: string, text: () => Promise<string> }> | FileList) => Promise<MeetingSession[]>} importFiles - Imports `.yaml` files into storage and refreshes the UI.
  * @property {() => void} destroy - Detaches registered event and storage listeners.
- * @property {() => { meetings: MeetingSession[], settings: ExtensionSettings, selectedId: string | null, checkedIds: string[], query: string, importFailures: Array<{ name: string, reason: string }> }} getState - Returns a snapshot of current viewer state.
+ * @property {() => { meetings: MeetingSession[], settings: ExtensionSettings, selectedId: string | null, checkedIds: string[], query: string, scopedMeetingIds: string[], selectedResult: { meetingId: string, turnId: string | null } | null, importFailures: Array<{ name: string, reason: string }> }} getState - Returns a snapshot of current viewer state.
  */
 
 /**
@@ -70,51 +78,9 @@ import {
  * @returns {MeetingSession[]} Matching meeting sessions in their original order.
  */
 export function filterMeetings(meetings, query) {
-  if (!Array.isArray(meetings)) {
-    return [];
-  }
-
-  const normalizedQuery = typeof query === 'string' ? query.trim().toLowerCase() : '';
-  if (normalizedQuery === '') {
-    return meetings.slice();
-  }
-
-  return meetings.filter((meeting) => {
-    if (!meeting || typeof meeting !== 'object') {
-      return false;
-    }
-
-    if (
-      typeof meeting.title === 'string' &&
-      meeting.title.toLowerCase().includes(normalizedQuery)
-    ) {
-      return true;
-    }
-
-    if (
-      typeof meeting.meetingCode === 'string' &&
-      meeting.meetingCode.toLowerCase().includes(normalizedQuery)
-    ) {
-      return true;
-    }
-
-    if (Array.isArray(meeting.entries)) {
-      return meeting.entries.some((entry) => {
-        if (!entry || typeof entry !== 'object') {
-          return false;
-        }
-        const speakerMatch =
-          typeof entry.speaker === 'string' &&
-          entry.speaker.toLowerCase().includes(normalizedQuery);
-        const textMatch =
-          typeof entry.text === 'string' &&
-          entry.text.toLowerCase().includes(normalizedQuery);
-        return speakerMatch || textMatch;
-      });
-    }
-
-    return false;
-  });
+  if (!Array.isArray(meetings)) return [];
+  if (typeof query !== 'string' || query.trim() === '') return meetings.slice();
+  return searchMeetings(meetings, query).map((group) => group.meeting);
 }
 
 /**
@@ -221,6 +187,57 @@ function resolveEffectiveSelectedId(meetings, query, preferredId) {
   return filtered[0].id;
 }
 
+function renderHighlightedText(source, matchedTerms, className = '') {
+  return splitHighlightedText(source, matchedTerms).map((part) =>
+    part.type === 'mark'
+      ? html`<mark class=${className}>${part.value}</mark>`
+      : part.value,
+  );
+}
+
+function findSearchAnchor(container, key) {
+  const visit = (node) => {
+    if (node?.nodeType === 1) {
+      if (node.getAttribute?.('data-search-key') === key) return node;
+      for (const child of node.childNodes ?? []) {
+        const found = visit(child);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+  return visit(container);
+}
+
+function captureSearchAnchor(container) {
+  if (!container) return null;
+  const viewportTop = container.getBoundingClientRect?.().top ?? 0;
+  const viewportBottom = viewportTop + container.clientHeight;
+  const nodes = [];
+  const visit = (node) => {
+    if (node?.nodeType === 1) {
+      const key = node.getAttribute?.('data-search-key');
+      if (key) nodes.push(node);
+      for (const child of node.childNodes ?? []) visit(child);
+    }
+  };
+  visit(container);
+
+  const fullyVisible = nodes.find((node) => {
+    const rect = node.getBoundingClientRect?.();
+    return rect && rect.top >= viewportTop && rect.bottom <= viewportBottom;
+  });
+  if (!fullyVisible) {
+    return { scrollTop: container.scrollTop, key: null, offset: 0 };
+  }
+  const rect = fullyVisible.getBoundingClientRect();
+  return {
+    scrollTop: container.scrollTop,
+    key: fullyVisible.getAttribute('data-search-key'),
+    offset: rect.top - viewportTop,
+  };
+}
+
 /**
  * Sidebar with search, merge toggle, batch selection, import, clear all, and meeting rows.
  */
@@ -228,18 +245,26 @@ function Sidebar({
   extensionVersionText,
   meetingsCount,
   filteredMeetings,
+  visibleMeetingIds,
   query,
+  searchActive,
+  scopedMeetingIds,
+  matchCounts,
   mergeSameSpeaker,
   isEditing,
   selectedId,
   checkedIds,
   importBtnLabel,
   importInputRef,
+  searchInputRef,
   selectAllRef,
   onImportClick,
   onImportChange,
   onClearAll,
   onSearchInput,
+  onSearchFocus,
+  onClearSearch,
+  onShowAllMatches,
   onMergeToggle,
   onSelectAllChange,
   onDownloadSelected,
@@ -247,7 +272,8 @@ function Sidebar({
   onToggleMeetingCheck,
   onSelectMeeting,
 }) {
-  const checkedCount = checkedIds.size;
+  const visibleIds = visibleMeetingIds ?? new Set(filteredMeetings.map((meeting) => meeting.id));
+  const checkedCount = Array.from(checkedIds).filter((id) => visibleIds.has(id)).length;
   const filteredCheckedCount = filteredMeetings.filter((m) => checkedIds.has(m.id)).length;
   const allFilteredChecked =
     filteredMeetings.length > 0 && filteredCheckedCount === filteredMeetings.length;
@@ -301,15 +327,44 @@ function Sidebar({
 
       <div class="sidebar-controls">
         <label class="sr-only" for="search-input">Search transcripts</label>
-        <input
-          id="search-input"
-          type="search"
-          class="search-input"
-          placeholder="Search title, code, speaker, or text..."
-          autocomplete="off"
-          value=${query}
-          onInput=${onSearchInput}
-        />
+        <div class="search-input-wrap">
+          <input
+            ref=${searchInputRef}
+            id="search-input"
+            type="search"
+            class="search-input"
+            placeholder="Search title, code, speaker, or text..."
+            autocomplete="off"
+            value=${query}
+            disabled=${isEditing}
+            onInput=${onSearchInput}
+            onFocus=${onSearchFocus}
+          />
+          <button
+            id="search-clear-btn"
+            type="button"
+            class="search-clear-btn"
+            aria-label="Clear search"
+            title="Clear search"
+            hidden=${query.trim() === ''}
+            disabled=${isEditing}
+            onClick=${onClearSearch}
+          >
+            ×
+          </button>
+        </div>
+
+        ${searchActive && scopedMeetingIds.size > 0
+          ? html`
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm show-all-matches-btn"
+                onClick=${onShowAllMatches}
+              >
+                Show all matching
+              </button>
+            `
+          : null}
 
         <label class="toggle-row" for="merge-speaker-toggle">
           <input
@@ -387,8 +442,18 @@ function Sidebar({
                     />
                     <button
                       type="button"
-                      class=${meeting.id === selectedId ? 'meeting-item is-selected' : 'meeting-item'}
+                      class=${[
+                        'meeting-item',
+                        meeting.id === selectedId && !searchActive ? 'is-selected' : '',
+                        searchActive && scopedMeetingIds.has(meeting.id)
+                          ? 'is-search-scoped'
+                          : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
                       data-session-id=${meeting.id}
+                      data-meeting-id=${meeting.id}
+                      aria-pressed=${searchActive ? String(scopedMeetingIds.has(meeting.id)) : undefined}
                       onClick=${() => onSelectMeeting(meeting.id)}
                     >
                       <div class="meeting-item-top">
@@ -399,7 +464,9 @@ function Sidebar({
                       </div>
                       <div class="meeting-item-sub">
                         <span>${dateStr}</span>
-                        <span>${`${lineCount} lines`}</span>
+                        ${searchActive
+                          ? html`<span class="meeting-match-count">${matchCounts.get(meeting.id)}</span>`
+                          : html`<span>${`${lineCount} lines`}</span>`}
                       </div>
                     </button>
                   </div>
@@ -522,6 +589,8 @@ function ActionsMenu({
 function DetailHeader({
   meetingsCount,
   selected,
+  searchActive,
+  searchSummary,
   isEditing,
   isMenuOpen,
   copyBtnLabel,
@@ -538,14 +607,18 @@ function DetailHeader({
   onDelete,
 }) {
   let titleText;
-  if (!selected) {
+  if (searchActive) {
+    titleText = 'Search results';
+  } else if (!selected) {
     titleText = meetingsCount === 0 ? 'No transcripts saved' : 'No matching meeting';
   } else {
     titleText = selected.title || selected.meetingCode || 'Untitled Meeting';
   }
 
   let metaContent;
-  if (!selected) {
+  if (searchActive) {
+    metaContent = searchSummary;
+  } else if (!selected) {
     metaContent =
       meetingsCount === 0
         ? 'Join a Google Meet call with captions enabled to start recording.'
@@ -610,6 +683,136 @@ function DetailHeader({
   `;
 }
 
+function SearchResults({
+  groups,
+  query,
+  meetingsCount,
+  containerRef,
+  onClearSearch,
+  onSelectGroup,
+  onSelectTurn,
+}) {
+  const matchCount = groups.reduce((total, group) => total + group.matchCount, 0);
+  const metadataCount = groups.filter((group) => group.metadataMatch).length;
+  const meetingLabel = `${groups.length} meeting${groups.length === 1 ? '' : 's'}`;
+  const matchLabel = `${matchCount} match${matchCount === 1 ? '' : 'es'}`;
+  const metadataLabel = `${metadataCount} metadata match${metadataCount === 1 ? '' : 'es'}`;
+  const summary = metadataCount > 0
+    ? matchCount > 0
+      ? `${matchLabel} and ${metadataLabel} across ${meetingLabel}`
+      : `${metadataLabel} across ${meetingLabel}`
+    : `${matchLabel} across ${meetingLabel}`;
+
+  return html`
+    <section
+      ref=${containerRef}
+      id="search-results-container"
+      class="search-results-container"
+      aria-label="Search results"
+    >
+      <div id="search-results-live" class="search-results-summary" role="status" aria-live="polite">
+        ${summary}
+      </div>
+      ${groups.length === 0
+        ? html`
+            <div class="search-results-empty">
+              <p>
+                ${meetingsCount === 0
+                  ? 'No saved transcripts to search.'
+                  : `No matches for "${query}"`}
+              </p>
+              ${meetingsCount > 0
+                ? html`
+                    <button type="button" class="btn btn-secondary" onClick=${onClearSearch}>
+                      Clear search
+                    </button>
+                  `
+                : null}
+            </div>
+          `
+        : html`
+            <div class="search-result-groups">
+              ${groups.map((group) => {
+                const meeting = group.meeting;
+                const title = meeting.title || meeting.meetingCode || 'Untitled Meeting';
+                const started = meeting.startedAt
+                  ? new Date(meeting.startedAt).toLocaleString()
+                  : 'Date unavailable';
+                const countLabel = group.metadataMatch
+                  ? 'Metadata match'
+                  : `${group.matchCount} match${group.matchCount === 1 ? '' : 'es'}`;
+                return html`
+                  <article
+                    key=${meeting.id}
+                    class=${`search-result-group${group.metadataMatch ? ' is-metadata-match' : ''}`}
+                    data-search-key=${`meeting:${meeting.id}`}
+                  >
+                    <button
+                      type="button"
+                      class="search-result-group-header"
+                      data-meeting-id=${meeting.id}
+                      onClick=${() => onSelectGroup(meeting.id)}
+                    >
+                      <span class="search-result-title">
+                        ${renderHighlightedText(title, group.matchedTerms, 'search-result-highlight')}
+                      </span>
+                      <span class="search-result-date">${started}</span>
+                      <span class="search-result-match-count">${countLabel}</span>
+                    </button>
+                    ${group.metadataMatch
+                      ? html`
+                          <p class="search-result-metadata">
+                            Metadata match ·
+                            ${renderHighlightedText(
+                              [meeting.meetingCode, meeting.url].filter(Boolean).join(' · '),
+                              group.matchedTerms,
+                              'search-result-highlight',
+                            )}
+                          </p>
+                        `
+                      : group.turns.map((turn) => html`
+                          <button
+                            key=${turn.key}
+                            type="button"
+                            class="search-result-turn"
+                            data-search-key=${`turn:${meeting.id}:${turn.key}`}
+                            data-meeting-id=${meeting.id}
+                            data-turn-id=${turn.key}
+                            onClick=${() => onSelectTurn(meeting.id, turn.key)}
+                          >
+                            <span class="search-result-turn-header">
+                              <strong class="search-result-speaker">
+                                ${renderHighlightedText(
+                                  `> ${turn.speaker}`,
+                                  group.matchedTerms,
+                                  'search-result-highlight',
+                                )}
+                              </strong>
+                              <time
+                                class="search-result-time"
+                                datetime=${turn.timestamp || undefined}
+                              >
+                                ${formatTimestamp(turn.timestamp)}
+                              </time>
+                            </span>
+                            <span class="search-result-text">
+                              ${renderHighlightedText(
+                                turn.text,
+                                group.matchedTerms,
+                                'search-result-highlight',
+                              )}
+                            </span>
+                          </button>
+                        `)}
+                  </article>
+                `;
+              })}
+            </div>
+          `}
+    </section>
+  `;
+}
+
 /**
  * Floating portrait-mode controls toggle tab.
  */
@@ -651,7 +854,14 @@ function PortraitBar({ showPortraitControls, onPortraitToggle }) {
 /**
  * Safe plain-text transcript reading pane with keyed speaker turns.
  */
-function TranscriptPreview({ meetingsCount, selected, isEditing, mergeSameSpeaker }) {
+function TranscriptPreview({
+  meetingsCount,
+  selected,
+  isEditing,
+  mergeSameSpeaker,
+  matchedTerms,
+  selectedTurnId,
+}) {
   if (!selected) {
     return html`
       <div id="transcript-preview" class="transcript-preview" hidden=${isEditing}>
@@ -707,14 +917,31 @@ function TranscriptPreview({ meetingsCount, selected, isEditing, mergeSameSpeake
         : html`
             <ol class="transcript-turns" aria-label="Transcript turns">
               ${turns.map((turn) => html`
-                <li key=${turn.key} class="transcript-turn">
+                <li
+                  key=${turn.key}
+                  class=${turn.key === selectedTurnId
+                    ? 'transcript-turn transcript-jump-focus'
+                    : 'transcript-turn'}
+                  data-meeting-id=${selected.id}
+                  data-turn-id=${turn.key}
+                  data-search-key=${`transcript:${selected.id}:${turn.key}`}
+                  tabindex=${turn.key === selectedTurnId ? '-1' : undefined}
+                >
                   <div class="transcript-turn-header">
-                    <strong class="transcript-speaker">${turn.speaker}</strong>
+                    <strong class="transcript-speaker">
+                      ${renderHighlightedText(
+                        turn.speaker,
+                        matchedTerms,
+                        'search-result-highlight',
+                      )}
+                    </strong>
                     <time class="transcript-time" datetime=${turn.timestamp || undefined}>
                       ${formatTimestamp(turn.timestamp, { timeZone })}
                     </time>
                   </div>
-                  <p class="transcript-text">${turn.text}</p>
+                  <p class="transcript-text">
+                    ${renderHighlightedText(turn.text, matchedTerms, 'search-result-highlight')}
+                  </p>
                 </li>
               `)}
             </ol>
@@ -765,13 +992,16 @@ function ViewerApp({
 }) {
   const [meetings, setMeetings] = useState(initialMeetings);
   const [settings, setSettings] = useState(initialSettings);
-  const [selectedId, setSelectedId] = useState(() =>
+  const [selectedMeetingId, setSelectedMeetingId] = useState(() =>
     resolveEffectiveSelectedId(initialMeetings, '', initialMeetings[0]?.id ?? null),
   );
-  const [checkedIds, setCheckedIds] = useState(() => new Set());
+  const [checkedMeetingIds, setCheckedMeetingIds] = useState(() => new Set());
   const [query, setQuery] = useState('');
+  const [scopedMeetingIds, setScopedMeetingIds] = useState(() => new Set());
   const [importFailures, setImportFailures] = useState([]);
   const [isEditing, setIsEditing] = useState(false);
+  const [selectedResult, setSelectedResult] = useState(null);
+  const [showScrollToLatest, setShowScrollToLatest] = useState(false);
   const [editorError, setEditorError] = useState('');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [showPortraitControls, setShowPortraitControls] = useState(false);
@@ -782,15 +1012,23 @@ function ViewerApp({
   // Authoritative refs keep async handlers, getState(), and doc listeners free of stale closures.
   const meetingsRef = useRef(meetings);
   const settingsRef = useRef(settings);
-  const selectedIdRef = useRef(selectedId);
-  const checkedIdsRef = useRef(checkedIds);
+  const selectedIdRef = useRef(selectedMeetingId);
+  const checkedIdsRef = useRef(checkedMeetingIds);
   const queryRef = useRef(query);
+  const scopedMeetingIdsRef = useRef(scopedMeetingIds);
+  const selectedResultRef = useRef(selectedResult);
+  const isEditingRef = useRef(isEditing);
   const importFailuresRef = useRef(importFailures);
   const isMenuOpenRef = useRef(isMenuOpen);
   const renderedMeetingIdRef = useRef(null);
   const prevEditingRef = useRef(false);
+  const previousSearchActiveRef = useRef(false);
+  const previousSearchQueryRef = useRef('');
+  const pendingJumpKeyRef = useRef(null);
 
   const previewContainerRef = useRef(null);
+  const searchResultsContainerRef = useRef(null);
+  const searchInputRef = useRef(null);
   const editorRef = useRef(null);
   const importInputRef = useRef(null);
   const selectAllRef = useRef(null);
@@ -803,17 +1041,60 @@ function ViewerApp({
 
   meetingsRef.current = meetings;
   settingsRef.current = settings;
-  selectedIdRef.current = selectedId;
-  checkedIdsRef.current = checkedIds;
+  selectedIdRef.current = selectedMeetingId;
+  checkedIdsRef.current = checkedMeetingIds;
   queryRef.current = query;
+  scopedMeetingIdsRef.current = scopedMeetingIds;
+  selectedResultRef.current = selectedResult;
+  isEditingRef.current = isEditing;
   importFailuresRef.current = importFailures;
   isMenuOpenRef.current = isMenuOpen;
 
-  const filteredMeetings = filterMeetings(meetings, query);
+  const hasQuery = query.trim() !== '';
+  const searchActive = hasQuery && !isEditing && selectedResult === null;
+  const allSearchGroups = hasQuery
+    ? searchMeetings(meetings, query, {
+        mergeSameSpeaker: Boolean(settings.mergeSameSpeaker),
+      })
+    : [];
+  const visibleSearchGroups =
+    scopedMeetingIds.size > 0
+      ? allSearchGroups.filter((group) => scopedMeetingIds.has(group.meeting.id))
+      : allSearchGroups;
+  const filteredMeetings = hasQuery
+    ? allSearchGroups.map((group) => group.meeting)
+    : meetings;
+  const visibleMeetingIds = new Set(filteredMeetings.map((meeting) => meeting.id));
+  const matchCounts = new Map(
+    allSearchGroups.map((group) => [
+      group.meeting.id,
+      group.metadataMatch
+        ? 'Metadata match'
+        : `${group.matchCount} match${group.matchCount === 1 ? '' : 'es'}`,
+    ]),
+  );
   const selected =
-    filteredMeetings.find((m) => m.id === selectedId) ??
-    meetings.find((m) => m.id === selectedId) ??
+    meetings.find((m) => m.id === selectedMeetingId) ??
     null;
+  const searchMatchCount = visibleSearchGroups.reduce(
+    (total, group) => total + group.matchCount,
+    0,
+  );
+  const metadataMatchCount = visibleSearchGroups.filter((group) => group.metadataMatch).length;
+  const searchMatchLabel = `${searchMatchCount} match${searchMatchCount === 1 ? '' : 'es'}`;
+  const searchMeetingLabel = `${visibleSearchGroups.length} meeting${
+    visibleSearchGroups.length === 1 ? '' : 's'
+  }`;
+  const searchSummary = metadataMatchCount > 0
+    ? searchMatchCount > 0
+      ? `${searchMatchLabel} and ${metadataMatchCount} metadata match${
+          metadataMatchCount === 1 ? '' : 'es'
+        } across ${searchMeetingLabel}`
+      : `${metadataMatchCount} metadata match${
+          metadataMatchCount === 1 ? '' : 'es'
+        } across ${searchMeetingLabel}`
+    : `${searchMatchLabel} across ${searchMeetingLabel}`;
+  const matchedTerms = parseSearchQuery(query).map((term) => term.value);
 
   // Measure bottom proximity before Preact commits DOM changes so live updates only follow when at bottom.
   const containerEl = previewContainerRef.current;
@@ -821,7 +1102,37 @@ function ViewerApp({
     !containerEl ||
     containerEl.scrollHeight - containerEl.clientHeight - containerEl.scrollTop <= 24;
 
+  const searchAnchor = previousSearchActiveRef.current
+    ? captureSearchAnchor(searchResultsContainerRef.current)
+    : null;
+
   useLayoutEffect(() => {
+    if (searchActive) {
+      setShowScrollToLatest(false);
+      const resultsEl = searchResultsContainerRef.current;
+      if (resultsEl) {
+        if (previousSearchQueryRef.current !== query) {
+          resultsEl.scrollTop = 0;
+        } else if (searchAnchor?.key) {
+          const anchor = findSearchAnchor(resultsEl, searchAnchor.key);
+          const rect = anchor?.getBoundingClientRect?.();
+          const containerRect = resultsEl.getBoundingClientRect?.();
+          if (rect && containerRect) {
+            resultsEl.scrollTop += rect.top - containerRect.top - searchAnchor.offset;
+          } else if (searchAnchor.scrollTop != null) {
+            resultsEl.scrollTop = searchAnchor.scrollTop;
+          }
+        } else if (searchAnchor?.scrollTop != null) {
+          resultsEl.scrollTop = searchAnchor.scrollTop;
+        }
+      }
+      previousSearchActiveRef.current = true;
+      previousSearchQueryRef.current = query;
+      return;
+    }
+
+    previousSearchActiveRef.current = false;
+    previousSearchQueryRef.current = query;
     const el = previewContainerRef.current;
     if (!selected) {
       if (el) el.scrollTop = 0;
@@ -831,9 +1142,18 @@ function ViewerApp({
     if (isEditing) {
       return;
     }
+    const jumpTarget = pendingJumpKeyRef.current
+      ? findSearchAnchor(el, pendingJumpKeyRef.current)
+      : null;
+    pendingJumpKeyRef.current = null;
     const meetingChanged = renderedMeetingIdRef.current !== selected.id;
-    if (el && (meetingChanged || wasAtTranscriptBottom)) {
+    if (el && jumpTarget) {
+      jumpTarget.scrollIntoView?.({ block: 'center' });
+      jumpTarget.focus?.({ preventScroll: true });
+      setShowScrollToLatest(true);
+    } else if (el && (meetingChanged || wasAtTranscriptBottom)) {
       el.scrollTop = el.scrollHeight;
+      setShowScrollToLatest(false);
     }
     renderedMeetingIdRef.current = selected.id;
   });
@@ -864,6 +1184,35 @@ function ViewerApp({
         isMenuOpenRef.current = false;
         setIsMenuOpen(false);
         actionsMenuBtnRef.current?.focus?.();
+        event.preventDefault?.();
+        return;
+      }
+
+      const target = event?.target;
+      const isEditable =
+        target?.isContentEditable ||
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName);
+      const isSearchShortcut =
+        (!isEditable && event?.key === '/') ||
+        (!isEditable &&
+          event?.key?.toLowerCase() === 'k' &&
+          (event?.metaKey || event?.ctrlKey));
+      if (isSearchShortcut && !isEditingRef.current) {
+        event?.preventDefault?.();
+        selectedResultRef.current = null;
+        setSelectedResult(null);
+        searchInputRef.current?.focus?.();
+        searchInputRef.current?.select?.();
+        return;
+      }
+
+      if (
+        event?.key === 'Escape' &&
+        !isEditingRef.current &&
+        queryRef.current.trim() !== ''
+      ) {
+        event?.preventDefault?.();
+        clearSearch();
       }
     }
 
@@ -913,6 +1262,23 @@ function ViewerApp({
         nextChecked.add(id);
       }
     }
+    const refreshedGroups =
+      queryRef.current.trim() === ''
+        ? []
+        : searchMeetings(loadedMeetings, queryRef.current, {
+            mergeSameSpeaker: Boolean(loadedSettings.mergeSameSpeaker),
+          });
+    const refreshedMatches = new Set(
+      refreshedGroups.map((group) => group.meeting.id),
+    );
+    const nextScope = new Set(
+      Array.from(scopedMeetingIdsRef.current).filter((id) => refreshedMatches.has(id)),
+    );
+    const nextSelectedResult =
+      selectedResultRef.current &&
+      validIds.has(selectedResultRef.current.meetingId)
+        ? selectedResultRef.current
+        : null;
 
     const candidateId =
       preferredSelectedId !== undefined ? preferredSelectedId : selectedIdRef.current;
@@ -925,12 +1291,16 @@ function ViewerApp({
     meetingsRef.current = loadedMeetings;
     settingsRef.current = loadedSettings;
     checkedIdsRef.current = nextChecked;
+    scopedMeetingIdsRef.current = nextScope;
+    selectedResultRef.current = nextSelectedResult;
     selectedIdRef.current = nextSelectedId;
 
     setMeetings(loadedMeetings);
     setSettings(loadedSettings);
-    setCheckedIds(nextChecked);
-    setSelectedId(nextSelectedId);
+    setCheckedMeetingIds(nextChecked);
+    setScopedMeetingIds(nextScope);
+    setSelectedResult(nextSelectedResult);
+    setSelectedMeetingId(nextSelectedId);
     await flushRender();
   }
 
@@ -992,6 +1362,10 @@ function ViewerApp({
       selectedId: selectedIdRef.current,
       checkedIds: Array.from(checkedIdsRef.current),
       query: queryRef.current,
+      scopedMeetingIds: Array.from(scopedMeetingIdsRef.current),
+      selectedResult: selectedResultRef.current
+        ? { ...selectedResultRef.current }
+        : null,
       importFailures: importFailuresRef.current.map((failure) => ({ ...failure })),
     }),
   };
@@ -1032,19 +1406,30 @@ function ViewerApp({
 
   function handleSelectAllChange(event) {
     const checked = Boolean(event?.target?.checked);
-    const filtered = filterMeetings(meetingsRef.current, queryRef.current);
+    const visibleIds = getVisibleMeetingIds();
     const next = new Set(checkedIdsRef.current);
     if (checked) {
-      for (const meeting of filtered) {
-        next.add(meeting.id);
+      for (const id of visibleIds) {
+        next.add(id);
       }
     } else {
-      for (const meeting of filtered) {
-        next.delete(meeting.id);
+      for (const id of visibleIds) {
+        next.delete(id);
       }
     }
     checkedIdsRef.current = next;
-    setCheckedIds(next);
+    setCheckedMeetingIds(next);
+  }
+
+  function getVisibleMeetingIds() {
+    if (queryRef.current.trim() === '') {
+      return new Set(meetingsRef.current.map((meeting) => meeting.id));
+    }
+    return new Set(
+      searchMeetings(meetingsRef.current, queryRef.current, {
+        mergeSameSpeaker: Boolean(settingsRef.current.mergeSameSpeaker),
+      }).map((group) => group.meeting.id),
+    );
   }
 
   function handleToggleMeetingCheck(meetingId, checked) {
@@ -1055,17 +1440,32 @@ function ViewerApp({
       next.delete(meetingId);
     }
     checkedIdsRef.current = next;
-    setCheckedIds(next);
+    setCheckedMeetingIds(next);
   }
 
   function handleSelectMeeting(meetingId) {
+    if (queryRef.current.trim() !== '' && selectedResultRef.current === null) {
+      const nextScope = new Set(scopedMeetingIdsRef.current);
+      if (nextScope.has(meetingId)) {
+        nextScope.delete(meetingId);
+      } else {
+        nextScope.add(meetingId);
+      }
+      scopedMeetingIdsRef.current = nextScope;
+      setScopedMeetingIds(nextScope);
+      return;
+    }
+
     leaveEditMode();
     selectedIdRef.current = meetingId;
-    setSelectedId(meetingId);
+    setSelectedMeetingId(meetingId);
   }
 
   async function handleDownloadSelected() {
-    const selectedMeetings = meetingsRef.current.filter((m) => checkedIdsRef.current.has(m.id));
+    const visibleIds = getVisibleMeetingIds();
+    const selectedMeetings = meetingsRef.current.filter(
+      (m) => checkedIdsRef.current.has(m.id) && visibleIds.has(m.id),
+    );
     if (selectedMeetings.length === 0) return;
 
     for (let i = 0; i < selectedMeetings.length; i += 1) {
@@ -1078,8 +1478,9 @@ function ViewerApp({
   }
 
   async function handleDeleteSelected() {
+    const visibleIds = getVisibleMeetingIds();
     const idsToDelete = meetingsRef.current
-      .filter((m) => checkedIdsRef.current.has(m.id))
+      .filter((m) => checkedIdsRef.current.has(m.id) && visibleIds.has(m.id))
       .map((m) => m.id);
     if (idsToDelete.length === 0) return;
 
@@ -1097,14 +1498,27 @@ function ViewerApp({
       next.delete(id);
     }
     checkedIdsRef.current = next;
-    setCheckedIds(next);
+    setCheckedMeetingIds(next);
     await refresh();
   }
 
   function handleSearchInput(event) {
+    if (isEditingRef.current) return;
     leaveEditMode();
     const nextQuery = event?.target?.value ?? '';
+    const groups =
+      nextQuery.trim() === ''
+        ? []
+        : searchMeetings(meetingsRef.current, nextQuery, {
+            mergeSameSpeaker: Boolean(settingsRef.current.mergeSameSpeaker),
+          });
+    const matchingIds = new Set(groups.map((group) => group.meeting.id));
+    const nextScope = new Set(
+      Array.from(scopedMeetingIdsRef.current).filter((id) => matchingIds.has(id)),
+    );
     queryRef.current = nextQuery;
+    scopedMeetingIdsRef.current = nextScope;
+    selectedResultRef.current = null;
     const nextSelectedId = resolveEffectiveSelectedId(
       meetingsRef.current,
       nextQuery,
@@ -1112,14 +1526,90 @@ function ViewerApp({
     );
     selectedIdRef.current = nextSelectedId;
     setQuery(nextQuery);
-    setSelectedId(nextSelectedId);
+    setScopedMeetingIds(nextScope);
+    setSelectedResult(null);
+    setSelectedMeetingId(nextSelectedId);
+  }
+
+  function handleSearchFocus() {
+    if (isEditingRef.current || queryRef.current.trim() === '') return;
+    selectedResultRef.current = null;
+    setSelectedResult(null);
+  }
+
+  function clearSearch() {
+    if (isEditingRef.current) return;
+    const nextSelectedId = resolveEffectiveSelectedId(
+      meetingsRef.current,
+      '',
+      selectedIdRef.current,
+    );
+    queryRef.current = '';
+    scopedMeetingIdsRef.current = new Set();
+    selectedResultRef.current = null;
+    selectedIdRef.current = nextSelectedId;
+    pendingJumpKeyRef.current = null;
+    setQuery('');
+    setScopedMeetingIds(new Set());
+    setSelectedResult(null);
+    setSelectedMeetingId(nextSelectedId);
+  }
+
+  function handleShowAllMatches() {
+    scopedMeetingIdsRef.current = new Set();
+    setScopedMeetingIds(new Set());
+  }
+
+  function handleSelectResultGroup(meetingId) {
+    const result = { meetingId, turnId: null };
+    selectedIdRef.current = meetingId;
+    selectedResultRef.current = result;
+    pendingJumpKeyRef.current = null;
+    setSelectedMeetingId(meetingId);
+    setSelectedResult(result);
+  }
+
+  function handleSelectResultTurn(meetingId, turnId) {
+    const result = { meetingId, turnId };
+    selectedIdRef.current = meetingId;
+    selectedResultRef.current = result;
+    pendingJumpKeyRef.current = `transcript:${meetingId}:${turnId}`;
+    setSelectedMeetingId(meetingId);
+    setSelectedResult(result);
   }
 
   async function handleMergeToggle(event) {
+    if (isEditingRef.current) return;
     const checked = Boolean(event?.target?.checked);
     const updated = await saveSettings({ mergeSameSpeaker: checked }, storageArea);
     settingsRef.current = updated;
     setSettings(updated);
+    const matchingIds = new Set(
+      searchMeetings(meetingsRef.current, queryRef.current, {
+        mergeSameSpeaker: Boolean(updated.mergeSameSpeaker),
+      }).map((group) => group.meeting.id),
+    );
+    const nextScope = new Set(
+      Array.from(scopedMeetingIdsRef.current).filter((id) => matchingIds.has(id)),
+    );
+    scopedMeetingIdsRef.current = nextScope;
+    setScopedMeetingIds(nextScope);
+  }
+
+  function handleTranscriptScroll(event) {
+    if (searchActive || isEditing) return;
+    const el = event?.currentTarget ?? event?.target;
+    const distance = el
+      ? el.scrollHeight - el.clientHeight - el.scrollTop
+      : 0;
+    setShowScrollToLatest(distance > 24);
+  }
+
+  function handleScrollToLatest() {
+    const el = previewContainerRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    setShowScrollToLatest(false);
   }
 
   function handleMenuToggle(event) {
@@ -1258,7 +1748,11 @@ function ViewerApp({
     await clearAllMeetings(storageArea);
     leaveEditMode();
     selectedIdRef.current = null;
-    setSelectedId(null);
+    selectedResultRef.current = null;
+    scopedMeetingIdsRef.current = new Set();
+    setSelectedMeetingId(null);
+    setSelectedResult(null);
+    setScopedMeetingIds(new Set());
     await refresh(null);
   }
 
@@ -1275,18 +1769,26 @@ function ViewerApp({
         extensionVersionText=${extensionVersionText}
         meetingsCount=${meetings.length}
         filteredMeetings=${filteredMeetings}
+        visibleMeetingIds=${visibleMeetingIds}
         query=${query}
+        searchActive=${searchActive}
+        scopedMeetingIds=${scopedMeetingIds}
+        matchCounts=${matchCounts}
         mergeSameSpeaker=${settings.mergeSameSpeaker}
         isEditing=${isEditing}
-        selectedId=${selectedId}
-        checkedIds=${checkedIds}
+        selectedId=${selectedMeetingId}
+        checkedIds=${checkedMeetingIds}
         importBtnLabel=${importBtnLabel}
         importInputRef=${importInputRef}
+        searchInputRef=${searchInputRef}
         selectAllRef=${selectAllRef}
         onImportClick=${handleImportClick}
         onImportChange=${handleImportChange}
         onClearAll=${handleClearAll}
         onSearchInput=${handleSearchInput}
+        onSearchFocus=${handleSearchFocus}
+        onClearSearch=${clearSearch}
+        onShowAllMatches=${handleShowAllMatches}
         onMergeToggle=${handleMergeToggle}
         onSelectAllChange=${handleSelectAllChange}
         onDownloadSelected=${handleDownloadSelected}
@@ -1298,7 +1800,9 @@ function ViewerApp({
       <main class="detail-pane" aria-label="Transcript detail">
         <${DetailHeader}
           meetingsCount=${meetings.length}
-          selected=${selected}
+          selected=${searchActive ? null : selected}
+          searchActive=${searchActive}
+          searchSummary=${searchSummary}
           isEditing=${isEditing}
           isMenuOpen=${isMenuOpen}
           copyBtnLabel=${copyBtnLabel}
@@ -1320,24 +1824,56 @@ function ViewerApp({
           onPortraitToggle=${handlePortraitToggle}
         />
 
-        <section
-          ref=${previewContainerRef}
-          id="transcript-scroll-container"
-          class="preview-container"
-          aria-label="Meeting transcript"
-        >
-          <${TranscriptPreview}
-            meetingsCount=${meetings.length}
-            selected=${selected}
-            isEditing=${isEditing}
-            mergeSameSpeaker=${Boolean(settings.mergeSameSpeaker)}
-          />
-          <${YamlEditorPanel}
-            isEditing=${isEditing}
-            editorError=${editorError}
-            editorRef=${editorRef}
-          />
-        </section>
+        ${searchActive
+          ? html`
+              <${SearchResults}
+                groups=${visibleSearchGroups}
+                query=${query}
+                meetingsCount=${meetings.length}
+                containerRef=${searchResultsContainerRef}
+                onClearSearch=${clearSearch}
+                onSelectGroup=${handleSelectResultGroup}
+                onSelectTurn=${handleSelectResultTurn}
+              />
+            `
+          : html`
+              <div class="preview-viewport">
+                <section
+                  ref=${previewContainerRef}
+                  id="transcript-scroll-container"
+                  class="preview-container"
+                  aria-label="Meeting transcript"
+                  onScroll=${handleTranscriptScroll}
+                >
+                  <${TranscriptPreview}
+                    meetingsCount=${meetings.length}
+                    selected=${selected}
+                    isEditing=${isEditing}
+                    mergeSameSpeaker=${Boolean(settings.mergeSameSpeaker)}
+                    matchedTerms=${hasQuery ? matchedTerms : []}
+                    selectedTurnId=${selectedResult?.meetingId === selected?.id
+                      ? selectedResult?.turnId ?? null
+                      : null}
+                  />
+                  <${YamlEditorPanel}
+                    isEditing=${isEditing}
+                    editorError=${editorError}
+                    editorRef=${editorRef}
+                  />
+                </section>
+                <button
+                  id="scroll-to-latest-btn"
+                  type="button"
+                  class="scroll-to-latest-btn"
+                  aria-label="Scroll to latest transcript turn"
+                  title="Scroll to latest"
+                  hidden=${isEditing || !showScrollToLatest}
+                  onClick=${handleScrollToLatest}
+                >
+                  ↓
+                </button>
+              </div>
+            `}
       </main>
     </div>
   `;
@@ -1377,6 +1913,10 @@ export async function initViewer(deps = {}) {
     deps.schemaUrl ??
     globalThis.chrome?.runtime?.getURL?.('transcript.schema.json') ??
     '../../transcript.schema.json';
+  const modelContext =
+    deps.modelContext === undefined
+      ? globalThis.document?.modelContext ?? null
+      : deps.modelContext;
   const manifest =
     typeof globalThis.chrome?.runtime?.getManifest === 'function'
       ? globalThis.chrome.runtime.getManifest()
@@ -1414,6 +1954,13 @@ export async function initViewer(deps = {}) {
     `,
     mountEl,
   );
+  const transcriptService = createTranscriptService({
+    readMeetings: () => listMeetings(storageArea),
+  });
+  const webMcpController = await registerTranscriptWebMcpTools({
+    modelContext,
+    service: transcriptService,
+  });
 
   /**
    * Handles `chrome.storage.onChanged` events to keep the viewer synced with
@@ -1438,6 +1985,7 @@ export async function initViewer(deps = {}) {
     importFiles: (files) => bridgeRef.current.importFiles(files),
     getState: () => bridgeRef.current.getState(),
     destroy: () => {
+      webMcpController.destroy();
       storageOnChanged?.removeListener?.(handleStorageChange);
       render(null, mountEl);
     },
