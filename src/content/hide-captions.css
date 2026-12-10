@@ -1,0 +1,63 @@
+html[data-meet-transcript-captions-hidden]
+  [data-meet-transcript-caption-wrapper-hidden] {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+html[data-meet-transcript-captions-hidden] main {
+  bottom: var(--meet-transcript-caption-stage-bottom) !important;
+}
+
+html[data-meet-transcript-captions-hidden]
+  [data-corner="3"][data-update-corner="true"] {
+  bottom: var(--meet-transcript-caption-corner-bottom) !important;
+}
+
+.meet-transcript-caption-visibility-mount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.meet-transcript-caption-visibility-button {
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+  margin: 0 4px;
+  padding: 0 9px;
+  border: 1px solid rgb(255 255 255 / 0.24);
+  border-radius: 7px;
+  background: #3c4043;
+  color: #e8eaed;
+  cursor: pointer;
+  font: 500 11px/1 Arial, sans-serif;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.28);
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.meet-transcript-caption-visibility-button:hover {
+  background: #4a4d50;
+}
+
+.meet-transcript-caption-visibility-button:focus-visible {
+  outline: 2px solid #8ab4f8;
+  outline-offset: 2px;
+}
+
+.meet-transcript-caption-visibility-caret {
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-1px) rotate(45deg);
+  transition: transform 0.15s ease;
+}
+
+.meet-transcript-caption-visibility-button[aria-pressed="true"]
+  .meet-transcript-caption-visibility-caret {
+  transform: translateY(2px) rotate(225deg);
+}

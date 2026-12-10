@@ -1,0 +1,55 @@
+<!--
+  Extension popup UI for Google Meet Transcript Extractor.
+  Displays the active or latest meeting status, quick capture/formatting toggles,
+  one-click YAML download, a link to the full transcript viewer, and up to
+  five recent meetings.
+-->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Meet Transcript Extractor</title>
+    <link rel="stylesheet" href="./popup.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <header class="popup-header">
+        <h1 class="popup-title">Meet Transcripts</h1>
+        <span id="status-badge" class="badge badge--idle">Idle</span>
+      </header>
+
+      <section id="status-banner" class="status-banner" aria-live="polite">
+        <div id="meeting-title" class="meeting-title">No meetings recorded yet</div>
+        <div id="entry-count" class="entry-count">0 entries</div>
+      </section>
+
+      <section class="actions">
+        <button id="download-latest-btn" class="btn btn--primary" type="button" disabled>
+          Download .yaml
+        </button>
+        <button id="open-viewer-btn" class="btn btn--secondary" type="button">
+          Open Transcripts Viewer
+        </button>
+      </section>
+
+      <section class="settings" aria-label="Extension settings">
+        <label class="toggle-row" for="auto-enable-toggle">
+          <input id="auto-enable-toggle" type="checkbox" />
+          <span>Auto-enable captions</span>
+        </label>
+        <label class="toggle-row" for="merge-speaker-toggle">
+          <input id="merge-speaker-toggle" type="checkbox" />
+          <span>Merge consecutive speaker turns</span>
+        </label>
+      </section>
+
+      <section class="recent-section" aria-label="Recent meetings">
+        <h2 class="section-heading">Recent Meetings</h2>
+        <ul id="recent-meetings" class="recent-list"></ul>
+      </section>
+    </main>
+
+    <script type="module" src="./popup.js"></script>
+  </body>
+</html>

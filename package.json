@@ -1,0 +1,11 @@
+{
+  "name": "google-meet-transcript-extractor",
+  "version": "0.1.0",
+  "license": "ISC",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preview": "node scripts/preview/server.js",
+    "test": "node --test tests/*.test.js"
+  }
+}
