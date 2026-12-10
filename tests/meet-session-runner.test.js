@@ -67,10 +67,12 @@ function createMutableEnv(initial) {
 describe('createMeetSessionController', () => {
   it('starts and captures captions for a view-only live stream', async () => {
     const storageArea = createMockStorage();
-    const streamId = '330344a2-b84e-4127-aef7-3b3d34449e5f';
+    const streamId = '11111111-2222-3333-4444-555555555555';
+    const joinedAt = 1_700_000_000_000;
     let enableCalls = 0;
     const env = createMutableEnv({
       pathname: `/stream/${streamId}`,
+      title: `Meet Live Stream - ${streamId}`,
       html: `
         <div>
           <div role="status" aria-label="The live stream has started."></div>
@@ -100,7 +102,7 @@ describe('createMeetSessionController', () => {
         `);
         return { ok: true };
       },
-      now: () => 1_700_000_000_000,
+      now: () => joinedAt,
       debounceMs: 60_000,
     });
 
@@ -109,11 +111,115 @@ describe('createMeetSessionController', () => {
     const session = controller.getCurrentSession();
     assert.ok(session);
     assert.equal(session.meetingCode, streamId);
+    assert.equal(
+      session.title,
+      `stream-${new Date(joinedAt).toLocaleTimeString(undefined, {
+        hour: 'numeric',
+        minute: '2-digit',
+      })}`,
+    );
     assert.equal(session.url, `https://meet.google.com/stream/${streamId}`);
     assert.equal(enableCalls, 1);
     assert.equal(session.entries.length, 1);
     assert.equal(session.entries[0].text, 'Hello from the live stream');
 
+    await controller.stop();
+  });
+
+  it('finalizes a live stream when the viewer exits to the event-still-running page', async () => {
+    const storageArea = createMockStorage();
+    const streamId = '11111111-2222-3333-4444-555555555555';
+    const sentMessages = [];
+    const env = createMutableEnv({
+      pathname: `/stream/${streamId}`,
+      html: `
+        <div role="region" aria-label="Call controls">
+          <button aria-label="Turn off captions">CC</button>
+          <button aria-label="Leave the live stream">Leave</button>
+        </div>
+        <div role="region" aria-label="Captions">
+          <div><div><span>Alice</span></div><div>Last caption</div></div>
+        </div>
+      `,
+    });
+    const controller = createMeetSessionController({
+      doc: env.doc,
+      win: env.win,
+      storageArea,
+      sendMessage: (message) => sentMessages.push(message),
+      now: () => 1_700_000_000_000,
+      debounceMs: 0,
+    });
+
+    await controller.tick();
+    const session = controller.getCurrentSession();
+    assert.ok(session);
+    assert.equal(session.status, SESSION_STATUS.RECORDING);
+
+    env.setHtml(`
+      <h1>Your event is still in progress</h1>
+      <button>Keep watching</button>
+      <a aria-label="Go to the home page"></a>
+    `);
+    await controller.tick();
+
+    assert.equal(controller.getCurrentSession(), null);
+    assert.equal(storageArea.snapshot().meetings[session.id].status, SESSION_STATUS.ENDED);
+    assert.equal(
+      sentMessages.at(-1)?.type,
+      MESSAGE_TYPES.SESSION_ENDED,
+    );
+    await controller.stop();
+  });
+
+  it('recovers a mapped live stream that was left before the runner reloaded', async () => {
+    const storageArea = createMockStorage();
+    const streamId = '11111111-2222-3333-4444-555555555555';
+    const sessionId = `${streamId}_1700000000000`;
+    const sentMessages = [];
+    await upsertMeeting(
+      {
+        id: sessionId,
+        meetingCode: streamId,
+        title: 'stream-10:13 PM',
+        url: `https://meet.google.com/stream/${streamId}`,
+        startedAt: '2023-11-14T22:13:20.000Z',
+        endedAt: null,
+        status: SESSION_STATUS.RECORDING,
+        entries: [],
+      },
+      storageArea,
+    );
+    const env = createMutableEnv({
+      pathname: `/stream/${streamId}`,
+      html: `
+        <h1>Your event is still in progress</h1>
+        <button>Keep watching</button>
+        <a aria-label="Go to the home page"></a>
+      `,
+    });
+    const controller = createMeetSessionController({
+      doc: env.doc,
+      win: env.win,
+      storageArea,
+      sendMessage: async (message) => {
+        sentMessages.push(message);
+        return message.type === MESSAGE_TYPES.GET_ACTIVE_TAB_SESSION
+          ? { ok: true, sessionId }
+          : { ok: true };
+      },
+      now: () => 1_700_000_030_000,
+      debounceMs: 60_000,
+    });
+
+    await controller.tick();
+
+    assert.equal(controller.getCurrentSession(), null);
+    assert.equal(storageArea.snapshot().meetings[sessionId].status, SESSION_STATUS.ENDED);
+    assert.deepEqual(sentMessages, [
+      { type: MESSAGE_TYPES.GET_ACTIVE_TAB_SESSION },
+      { type: MESSAGE_TYPES.SESSION_ENDED, sessionId, entryCount: 0 },
+    ]);
     await controller.stop();
   });
 

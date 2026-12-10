@@ -178,9 +178,10 @@ export class Provider {
    *
    * @param {(Pick<Document, 'querySelector' | 'querySelectorAll'> & { title?: string }) | null | undefined} doc DOM root to inspect.
    * @param {string | null | undefined} meetingId Route identifier used as fallback.
+   * @param {string | null | undefined} [joinedAt] Session join timestamp for provider fallback titles.
    * @returns {string} Resolved meeting title.
    */
-  extractMeetingTitle(doc, meetingId) {
+  extractMeetingTitle(doc, meetingId, joinedAt) {
     if (doc) {
       const detailsButton = doc.querySelector(
         'button[aria-label="Meeting details" i]',

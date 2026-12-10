@@ -14,6 +14,25 @@ import {
 
 const LIVE_STREAM_ID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const STREAM_EXIT_HEADING_RE =
+  /^(?:your event is still in progress|you left the live stream)/i;
+
+/**
+ * Formats the local join time used as the untitled-stream display fallback.
+ *
+ * @param {string | null | undefined} joinedAt Session join timestamp.
+ * @returns {string} `stream-` title with local time when available.
+ */
+function formatStreamFallbackTitle(joinedAt) {
+  const date = new Date(joinedAt || '');
+  if (Number.isNaN(date.getTime())) {
+    return 'stream';
+  }
+  return `stream-${date.toLocaleTimeString(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+  })}`;
+}
 
 /**
  * Provider for view-only `/stream/<uuid>` pages.
@@ -55,6 +74,12 @@ export class GoogleMeetStreamProvider extends GoogleMeetProvider {
       return CALL_STATE.UNKNOWN;
     }
 
+    for (const heading of doc.querySelectorAll('h1')) {
+      if (STREAM_EXIT_HEADING_RE.test((heading.textContent || '').trim())) {
+        return CALL_STATE.ENDED;
+      }
+    }
+
     for (const status of doc.querySelectorAll('[role="status"]')) {
       const text = [
         status.getAttribute?.('aria-label') || '',
@@ -72,6 +97,19 @@ export class GoogleMeetStreamProvider extends GoogleMeetProvider {
     }
 
     return super.detectCallState(doc);
+  }
+
+  extractMeetingTitle(doc, meetingId, joinedAt) {
+    const detected = super.extractMeetingTitle(doc, null, joinedAt);
+    if (
+      detected &&
+      detected !== 'Untitled Meeting' &&
+      detected.toLowerCase() !== String(meetingId || '').toLowerCase() &&
+      !STREAM_EXIT_HEADING_RE.test(detected)
+    ) {
+      return detected;
+    }
+    return formatStreamFallbackTitle(joinedAt);
   }
 
   isCaptionsEnabled(doc) {

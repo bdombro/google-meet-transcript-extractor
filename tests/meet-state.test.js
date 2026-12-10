@@ -42,7 +42,7 @@ describe('parseMeetingCode', () => {
       googleMeetProvider,
     );
     assert.equal(
-      getMeetingProvider('/stream/330344a2-b84e-4127-aef7-3b3d34449e5f'),
+      getMeetingProvider('/stream/11111111-2222-3333-4444-555555555555'),
       googleMeetStreamProvider,
     );
     assert.equal(getMeetingProvider('/home'), null);
@@ -55,7 +55,7 @@ describe('parseMeetingCode', () => {
   });
 
   it('extracts lowercase identifiers from view-only live-stream pathnames', () => {
-    const id = '330344a2-b84e-4127-aef7-3b3d34449e5f';
+    const id = '11111111-2222-3333-4444-555555555555';
     assert.equal(parseMeetingCode(`/stream/${id}`), id);
     assert.equal(
       parseMeetingCode(`/STREAM/${id.toUpperCase()}/?authuser=0`),
@@ -66,7 +66,7 @@ describe('parseMeetingCode', () => {
   it('returns null for non-meeting routes and invalid values', () => {
     assert.equal(parseMeetingCode('/home'), null);
     assert.equal(parseMeetingCode('/stream/not-a-uuid'), null);
-    assert.equal(parseMeetingCode('/stream/330344a2-b84e-4127-aef7-3b3d34449e5f/extra'), null);
+    assert.equal(parseMeetingCode('/stream/11111111-2222-3333-4444-555555555555/extra'), null);
     assert.equal(parseMeetingCode('/'), null);
     assert.equal(parseMeetingCode('/landing'), null);
     assert.equal(parseMeetingCode(''), null);
@@ -131,6 +131,16 @@ describe('detectCallState', () => {
       <div role="status" aria-label="The live stream has ended."></div>
     `);
     assert.equal(detectCallState(endedStream), CALL_STATE.ENDED);
+
+    const exitedStream = createDoc(`
+      <h1>Your event is still in progress</h1>
+      <button>Keep watching</button>
+      <a aria-label="Go to the home page"></a>
+    `);
+    assert.equal(
+      googleMeetStreamProvider.detectCallState(exitedStream),
+      CALL_STATE.ENDED,
+    );
   });
 
   it('returns unknown for blank or home pages', () => {
@@ -174,6 +184,42 @@ describe('extractMeetingTitle', () => {
     );
     assert.equal(extractMeetingTitle(endedDoc, 'vts-twnm-dqw'), 'vts-twnm-dqw');
     assert.equal(extractMeetingTitle(endedDoc, null), 'Untitled Meeting');
+  });
+
+  it('uses the local join time when a live stream has no event title', () => {
+    const joinedAt = '2026-12-10T15:05:00.000Z';
+    const doc = createDoc(
+      '<div role="region" aria-label="Call controls"></div>',
+      'Meet Live Stream - 11111111-2222-3333-4444-555555555555',
+    );
+    const expectedTime = new Date(joinedAt).toLocaleTimeString(undefined, {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+
+    assert.equal(
+      googleMeetStreamProvider.extractMeetingTitle(
+        doc,
+        '11111111-2222-3333-4444-555555555555',
+        joinedAt,
+      ),
+      `stream-${expectedTime}`,
+    );
+  });
+
+  it('uses a real live-stream title when one is available', () => {
+    const doc = createDoc(
+      '<h1>All Hands</h1><div role="region" aria-label="Call controls"></div>',
+      'Meet Live Stream - 11111111-2222-3333-4444-555555555555',
+    );
+    assert.equal(
+      googleMeetStreamProvider.extractMeetingTitle(
+        doc,
+        '11111111-2222-3333-4444-555555555555',
+        '2026-12-10T15:05:00.000Z',
+      ),
+      'All Hands',
+    );
   });
 });
 

@@ -330,7 +330,7 @@ describe('parseMeetingYaml', () => {
   });
 
   it('preserves view-only live-stream identifiers when re-importing exports', () => {
-    const streamId = '330344a2-b84e-4127-aef7-3b3d34449e5f';
+    const streamId = '11111111-2222-3333-4444-555555555555';
     const yaml = renderMeetingYaml(
       {
         id: `${streamId}_1795650900000`,

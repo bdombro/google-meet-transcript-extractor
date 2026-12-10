@@ -8,6 +8,8 @@ All notable changes to this project are documented here.
   direct caption controls and live-stream lifecycle detection.
 - Moved regular-meeting and live-stream UI behavior behind shared transcript
   providers for route-specific lifecycle and caption handling.
+- Fixed live streams remaining marked Recording after leaving the stream viewer,
+  and label untitled streams with their local join time.
 - Fixed resumed live sessions skipping caption auto-enable when Meet captions were off
 - Added retries for transient caption auto-enable failures and serialized pending
   caption flushes during runner reinjection

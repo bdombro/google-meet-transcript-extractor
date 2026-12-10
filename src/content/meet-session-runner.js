@@ -255,6 +255,47 @@ export function createMeetSessionController(deps = {}) {
   }
 
   /**
+   * Finalizes a session mapped to this tab when the runner restarts after Meet
+   * has already replaced the active call UI.
+   *
+   * @returns {Promise<void>}
+   */
+  async function recoverEndedTabSession() {
+    const activeTabResponse = await safeSendMessage({
+      type: MESSAGE_TYPES.GET_ACTIVE_TAB_SESSION,
+    });
+    const sessionId =
+      typeof activeTabResponse?.sessionId === 'string'
+        ? activeTabResponse.sessionId
+        : null;
+    if (!sessionId) {
+      return;
+    }
+
+    let finalized;
+    try {
+      finalized = await finalizeMeeting(
+        sessionId,
+        new Date(now()).toISOString(),
+        storageArea,
+      );
+    } catch (error) {
+      console.error('[meet-transcript] Failed to recover ended recording:', error);
+      return;
+    }
+    if (!finalized) {
+      console.error(
+        `[meet-transcript] Cannot finalize missing mapped session ${sessionId}`,
+      );
+    }
+    await safeSendMessage({
+      type: MESSAGE_TYPES.SESSION_ENDED,
+      sessionId,
+      entryCount: finalized?.entries.length ?? 0,
+    });
+  }
+
+  /**
    * Executes a single lifecycle evaluation pass.
    *
    * @returns {Promise<void>}
@@ -268,6 +309,7 @@ export function createMeetSessionController(deps = {}) {
     const provider = getMeetingProvider(pathname);
     const meetingCode = provider?.parseMeetingId(pathname) ?? null;
     const callState = provider?.detectCallState(doc) ?? CALL_STATE.UNKNOWN;
+    let closedCurrentSession = false;
 
     if (
       activeSession &&
@@ -276,6 +318,16 @@ export function createMeetSessionController(deps = {}) {
         callState === CALL_STATE.LOBBY)
     ) {
       await closeActiveSession();
+      closedCurrentSession = true;
+    }
+
+    if (
+      !activeSession &&
+      !closedCurrentSession &&
+      callState === CALL_STATE.ENDED
+    ) {
+      await recoverEndedTabSession();
+      return;
     }
 
     if (!provider || !meetingCode || callState !== CALL_STATE.IN_CALL) {
@@ -317,7 +369,7 @@ export function createMeetSessionController(deps = {}) {
     if (!activeSession) {
       const startedAtMs = now();
       const startedAt = new Date(startedAtMs).toISOString();
-      const title = provider.extractMeetingTitle(doc, meetingCode);
+      const title = provider.extractMeetingTitle(doc, meetingCode, startedAt);
       const url = win.location?.href ?? `https://meet.google.com/${meetingCode}`;
 
       activeSession = {
@@ -391,7 +443,11 @@ export function createMeetSessionController(deps = {}) {
       return;
     }
 
-    const latestTitle = provider.extractMeetingTitle(doc, meetingCode);
+    const latestTitle = provider.extractMeetingTitle(
+      doc,
+      meetingCode,
+      activeSession.startedAt,
+    );
     let titleChanged = false;
     if (
       latestTitle &&

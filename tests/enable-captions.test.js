@@ -143,7 +143,7 @@ describe('enableCaptions', () => {
     };
 
     const provider = getMeetingProvider(
-      '/stream/330344a2-b84e-4127-aef7-3b3d34449e5f',
+      '/stream/11111111-2222-3333-4444-555555555555',
     );
     assert.ok(provider);
     const result = await provider.enableCaptions(doc, {
